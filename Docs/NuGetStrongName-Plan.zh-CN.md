@@ -173,7 +173,6 @@ Carry-over:
     - L1：按 CLR 的哈希算法优先级，验证增强型强命名（SHA-256 签名密钥）。
     - L2：让规划器在签名前就识别出同名程序集在部分 TFM 中由厂商签名、在其他 TFM 中未签名的包；目前要到最终验证时才会失败。
     - L7：确定已保留程序集中的 IVT 友元是否需要处理。
-    - 为 Authenticode 移除警告补充测试夹具。
 
 ## 验证与交接记录
 
@@ -215,3 +214,8 @@ UTF-8 CRLF/LF 有/无 BOM、无声明、UTF-16 LE/BE、无声明的 UTF-16、带
 
 2026-11-26：在 Linux（Ubuntu 22.04，SDK 11.0.100）上对 `5189154` 运行 `dotnet test`：共 67 个，66 个通过、0 个失败、1 个跳过（`sn.exe`
 对照测试），包括全部 10 个 `ManifestEditorTests` 用例和 4 个换行符/BOM 用例。
+
+2026-11-26：补充了 Authenticode 测试夹具（评审 M7 遗留项）：`FixtureAssembly.Authenticode` 会追加一个占位的 WIN_CERTIFICATE，
+并让证书表指向它。新增测试：带 Authenticode 的程序集被改写后只产生一条移除警告、证书表被去掉且强命名签名有效，旁边未签名的程序集不产生警告；
+同时带 Authenticode 的厂商强命名程序集保持强命名有效、逐字节保留且不报告警告。去掉警告会使第一个测试失败；对所有改写都发警告会使两个测试都失败。
+Windows 上 `dotnet test` 69/69 通过；这次只改了测试，未在 Linux 上运行。

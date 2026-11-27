@@ -223,7 +223,6 @@ Carry-over:
     - L2: let the planner detect, before signing, a package whose same-named assemblies are vendor-signed in some TFMs
       and unsigned in others. Today this fails at the final verification.
     - L7: decide whether IVT friends in preserved assemblies need handling.
-    - Add an Authenticode fixture for the removal warning.
 
 ## Verification and Handoff Record
 
@@ -275,3 +274,10 @@ QuickBooksApi output unchanged (`d2cf3e4a…`, 0 entries differ from the referen
 
 2026-11-26: `dotnet test` on Linux (Ubuntu 22.04, SDK 11.0.100) on `5189154`: 67 total, 66 passed, 0 failed, 1 skipped
 (`sn.exe` oracle), including all 10 `ManifestEditorTests` cases and the 4 line-ending/BOM cases.
+
+2026-11-26: Added the Authenticode fixture (carry-over from the review's M7): `FixtureAssembly.Authenticode` appends a
+placeholder WIN_CERTIFICATE and points the certificate table at it. New tests: a rewritten assembly with Authenticode
+gets exactly one removal warning, loses the certificate table and is strong-name valid, while an unsigned neighbour gets
+none; a vendor strong-named assembly that also carries Authenticode stays strong-name valid, is preserved
+byte-for-byte and is not reported. Removing the warning fails the first test; warning for every rewrite fails both.
+Windows `dotnet test` 69/69; Linux not run for this test-only change.

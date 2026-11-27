@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Reflection.PortableExecutable;
 using JIT.NuGetStrongName.Signing;
 using Mono.Cecil;
@@ -34,6 +35,12 @@ public sealed class FixtureAssembly
 
     /// <summary>Clears the ILOnly flag, as for a C++/CLI mixed-mode image.</summary>
     public bool NotILOnly { get; init; }
+
+    /// <summary>
+    ///     Appends a placeholder Authenticode signature (a WIN_CERTIFICATE with dummy PKCS#7 bytes) and points the
+    ///     certificate table at it. Only its presence matters to the tool; the content is never validated.
+    /// </summary>
+    public bool Authenticode { get; init; }
 
     public byte[] Build()
     {
@@ -147,12 +154,45 @@ public sealed class FixtureAssembly
                 image[corHeader + 16] &= 0xFE;
             }
 
+            if (Authenticode)
+            {
+                image = AppendAuthenticode(image);
+            }
+
             return image;
         }
         finally
         {
             Directory.Delete(dir, true);
         }
+    }
+
+    /// <summary>
+    ///     Adds a certificate table the way signtool does: an 8-byte-aligned WIN_CERTIFICATE after the last section,
+    ///     addressed by file offset in data directory 4. Strong-name hashing excludes both, so an existing strong-name
+    ///     signature stays valid.
+    /// </summary>
+    private static byte[] AppendAuthenticode(byte[] image)
+    {
+        int directoryOffset;
+        using (var pe = new PEReader(new MemoryStream(image)))
+        {
+            bool pe32Plus = pe.PEHeaders.PEHeader!.Magic == PEMagic.PE32Plus;
+            directoryOffset = pe.PEHeaders.PEHeaderStartOffset + (pe32Plus ? 112 : 96) + 4 * 8;
+        }
+
+        int start = (image.Length + 7) & ~7;
+        byte[] certificate = [.. "dummy PKCS#7 signed data"u8];
+        int length = 8 + certificate.Length;
+        var result = new byte[start + ((length + 7) & ~7)];
+        image.CopyTo(result, 0);
+        BinaryPrimitives.WriteInt32LittleEndian(result.AsSpan(start), length);
+        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(start + 4), 0x0200); // WIN_CERT_REVISION_2_0
+        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(start + 6), 0x0002); // WIN_CERT_TYPE_PKCS_SIGNED_DATA
+        certificate.CopyTo(result, start + 8);
+        BinaryPrimitives.WriteInt32LittleEndian(result.AsSpan(directoryOffset), start);
+        BinaryPrimitives.WriteInt32LittleEndian(result.AsSpan(directoryOffset + 4), result.Length - start);
+        return result;
     }
 
     private static void AddAttribute(ModuleDefinition module, IMetadataScope scope, string ns, string type,

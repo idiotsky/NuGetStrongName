@@ -218,6 +218,51 @@ public sealed class ReviewRegressionTests : CliTestBase
             Has.Some.Contains(".signature.p7s"));
     }
 
+    [Test]
+    public async Task Authenticode_removal_is_reported_for_each_rewritten_assembly()
+    {
+        byte[] withAuthenticode = new FixtureAssembly { Name = "Signed.Code", Authenticode = true }.Build();
+        Assert.That(Inspect(withAuthenticode)!.HasAuthenticode, Is.True, "fixture must carry a certificate table");
+        string input = new FixturePackage { Id = "Auth", Version = "1.0.0" }
+            .Add("lib/net48/Signed.Code.dll", withAuthenticode)
+            .Add("lib/net48", new FixtureAssembly { Name = "Plain.Code" })
+            .Write(Work);
+
+        CliResult result = await SignAsync(input);
+
+        Assert.That(result.ExitCode, Is.EqualTo(0), result.ToString());
+        string?[] warnings = result.Json.GetProperty("warnings").EnumerateArray().Select(w => w.GetString()).ToArray();
+        Assert.That(warnings.Where(w => w!.Contains("Authenticode")),
+            Is.EqualTo(["lib/net48/Signed.Code.dll: Authenticode signature removed by rewriting"]));
+        AssemblyInfo signed = Inspect(ReadEntries(result.Json.GetProperty("outputPath").GetString()!)
+            ["lib/net48/Signed.Code.dll"])!;
+        Assert.That(signed.HasAuthenticode, Is.False, "rewriting drops the certificate table");
+        Assert.That(signed.Signature, Is.EqualTo(SignatureState.Valid));
+    }
+
+    [Test]
+    public async Task Preserved_authenticode_assembly_is_untouched_and_not_reported()
+    {
+        // Strong-name hashing excludes the certificate table, so a vendor build can carry both signatures.
+        byte[] vendor = new FixtureAssembly { Name = "Vendor.Signed", Key = TestKeys.VendorKey, Authenticode = true }
+            .Build();
+        AssemblyInfo vendorInfo = Inspect(vendor)!;
+        Assert.That(vendorInfo.HasAuthenticode, Is.True, "fixture must carry a certificate table");
+        Assert.That(vendorInfo.Signature, Is.EqualTo(SignatureState.Valid), "fixture must stay strong-name valid");
+        string input = new FixturePackage { Id = "Auth.Kept", Version = "1.0.0" }
+            .Add("lib/net48/Vendor.Signed.dll", vendor)
+            .Add("lib/net48", new FixtureAssembly { Name = "Plain.Code" })
+            .Write(Work);
+
+        CliResult result = await SignAsync(input);
+
+        Assert.That(result.ExitCode, Is.EqualTo(0), result.ToString());
+        Assert.That(result.Json.GetProperty("warnings").EnumerateArray().Select(w => w.GetString()),
+            Has.None.Contains("Authenticode"));
+        Assert.That(ReadEntries(result.Json.GetProperty("outputPath").GetString()!)["lib/net48/Vendor.Signed.dll"],
+            Is.EqualTo(vendor), "a preserved assembly keeps its bytes, Authenticode included");
+    }
+
     [TestCase("https://user:secret@feed.example/v3/index.json?code=token", "https://feed.example/v3/index.json")]
     [TestCase("https://api.nuget.org/v3/index.json", "https://api.nuget.org/v3/index.json")]
     public void Source_urls_are_redacted_before_logging(string source, string expected)
