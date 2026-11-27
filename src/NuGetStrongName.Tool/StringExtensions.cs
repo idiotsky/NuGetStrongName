@@ -3,7 +3,7 @@ namespace JIT.NuGetStrongName;
 /// <summary>
 ///     Ordinal, case-insensitive string helpers.
 /// </summary>
-public static class StringExtensions
+internal static class StringExtensions
 {
     /// <summary>
     ///     Returns true when both strings are equal using <see cref="StringComparison.OrdinalIgnoreCase" />;
