@@ -174,7 +174,7 @@ Carry-over:
     - L2：让规划器在签名前就识别出同名程序集在部分 TFM 中由厂商签名、在其他 TFM 中未签名的包；目前要到最终验证时才会失败。
     - L7：确定已保留程序集中的 IVT 友元是否需要处理。
     - 为 Authenticode 移除警告补充测试夹具。
-- 请人独立评审 `ManifestEditor.SaveXml`（换行符和 BOM）。
+- 针对 `SaveXml` 编码修复在 Linux 上运行 `dotnet test`（见最后一条 2026-11-26 记录）；Windows 已通过，QuickBooksApi 产物未变化。
 
 ## 验证与交接记录
 
@@ -203,3 +203,13 @@ SHA-256 变为 `d2cf3e4a…`。Linux 参考清单已重新生成；未针对这�
 56 个通过、0 个失败、1 个跳过（`sn.exe` 对照测试）；QuickBooksApi 状态为 `signed` 且 `verified`；消费者在 `887f7ba4a4ba02b9`
 上输出 `CONSUMER OK`；全部 149 个条目与重新生成的 Windows 参考清单逐字节一致，包括无 BOM 的 `.psmdcp`。`.nupkg` 的 SHA-256
 因 ZIP 容器元数据而随平台不同（Linux 为 `4a7da26e…`，Windows 为 `d2cf3e4a…`）；本计划比较的是包布局和内容，不比较 ZIP 哈希。
+
+2026-11-26：对 `ManifestEditor.SaveXml` 做了独立评审（由不带本会话上下文的独立评审代理只读完成，探测在 Windows 上运行）：没有严重或高级别问题；
+确认输出与操作系统无关，错误都以 JSON 报告。复现并修复了两个中级问题：输出编码取自 XML 声明而不是实际字节（无声明的 UTF-16LE 变成 UTF-8，
+UTF-16BE 变成 LE），以及没有声明的清单会被加上声明。评审代理还假定 UTF-8 BOM 优先于声明的 Latin-1；探测表明 XML 读取器会按 Latin-1
+解码这类文件，因此 `SaveXml` 现在与读取器保持一致：由 UTF-16/32 BOM 或 UTF-16 首字符决定编码，否则按声明（默认 UTF-8）；原有 BOM
+字节原样复制；不添加声明。低级问题接受并在 `SaveXml` 注释中说明：混合换行统一写成 CRLF；声明按写入器格式重写（双引号、小写编码名、
+大端 UTF-16 写作 `utf-16BE`）；文本中的 `&#xD;` 变为换行；属性值中的换行变为空格。新增 `ManifestEditorTests`（10 个逐字节用例：
+UTF-8 CRLF/LF 有/无 BOM、无声明、UTF-16 LE/BE、无声明的 UTF-16、带 Latin-1 声明的 UTF-8 BOM、混合换行；覆盖注释、CDATA
+和多行文本），其中 4 个在 `0d1f214` 上会失败。Windows 上 `dotnet test` 67/67 通过；QuickBooksApi 产物不变（`d2cf3e4a…`，与参考清单
+0 个条目不同）。未针对这次改动重新运行 Linux。

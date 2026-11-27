@@ -224,7 +224,8 @@ Carry-over:
       and unsigned in others. Today this fails at the final verification.
     - L7: decide whether IVT friends in preserved assemblies need handling.
     - Add an Authenticode fixture for the removal warning.
-- Get an independent review of `ManifestEditor.SaveXml` (line endings and BOM).
+- Run `dotnet test` on Linux for the `SaveXml` encoding fix (see the last 2026-11-26 record); Windows passed and the
+  QuickBooksApi output did not change.
 
 ## Verification and Handoff Record
 
@@ -259,3 +260,17 @@ privately): `dotnet test` 56 passed, 0 failed, 1 skipped (`sn.exe` oracle); Quic
 consumer `CONSUMER OK` on `887f7ba4a4ba02b9`; all 149 entries match the regenerated Windows reference byte-for-byte,
 including the BOM-less `.psmdcp`. The `.nupkg` SHA-256 differs by platform (Linux `4a7da26e…`, Windows `d2cf3e4a…`)
 because of ZIP container metadata; the plan compares layout and contents, not ZIP hashes.
+
+2026-11-26: Independent review of `ManifestEditor.SaveXml` (a separate reviewer agent with no session context, read-only,
+probes on Windows): no critical or high findings; cross-OS determinism and JSON error reporting confirmed. Two medium
+findings were reproduced and fixed: the output encoding followed the XML declaration rather than the bytes (UTF-16LE
+without a declaration became UTF-8, UTF-16BE became LE), and a manifest without a declaration gained one. The
+reviewer also assumed a UTF-8 BOM overrides a declared Latin-1; probing showed the XML reader decodes such a file as
+Latin-1, so `SaveXml` now mirrors the reader: a UTF-16/32 BOM or UTF-16 first character decides the encoding,
+otherwise the declaration (default UTF-8); the original BOM bytes are copied as they are; no declaration is added.
+Low findings are accepted and documented on `SaveXml`: mixed line endings become CRLF, the declaration is written in
+the writer form (double quotes, lower-case name, big-endian UTF-16 as `utf-16BE`), `&#xD;` in text becomes a line
+break, and attribute line breaks are spaces. New `ManifestEditorTests` (10 byte-exact cases: UTF-8 CRLF/LF with and
+without BOM, no declaration, UTF-16 LE/BE, UTF-16 without declaration, UTF-8 BOM with Latin-1 declaration, mixed line
+endings; comments, CDATA and multi-line text included); four fail against `0d1f214`. Windows `dotnet test` 67/67;
+QuickBooksApi output unchanged (`d2cf3e4a…`, 0 entries differ from the reference). Linux not re-run for this change.

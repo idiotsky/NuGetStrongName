@@ -229,34 +229,83 @@ public static class ManifestEditor
     }
 
     /// <summary>
-    ///     Saves without reformatting, keeping the file's original line endings and UTF-8 byte order mark. The XML
-    ///     reader normalizes CRLF to LF and <see cref="XDocument.Save(string, SaveOptions)" /> would write the
-    ///     platform's newline and always a BOM, so the same package would otherwise produce different manifests on
-    ///     Windows and Linux, or differ from its upstream bytes. Mixed line endings are written as CRLF.
+    ///     Saves without reformatting, keeping the file's encoding, byte order mark, line endings and the presence
+    ///     of an XML declaration. The XML reader normalizes CRLF to LF and <see cref="XDocument.Save(string, SaveOptions)" />
+    ///     would write the platform's newline, always a UTF-8 BOM and always a declaration, so the same package would
+    ///     otherwise produce different manifests on Windows and Linux, or differ from its upstream bytes.
+    ///     Known normalizations: mixed line endings are written as CRLF, the declaration is rewritten in the writer's
+    ///     form (double quotes, lower-case encoding name), <c>&amp;#xD;</c> in text becomes a line break, and line
+    ///     breaks inside attribute values are spaces (XML attribute normalization when reading).
     /// </summary>
     private static void SaveXml(XDocument doc, string path)
     {
         byte[] original = File.ReadAllBytes(path);
-        bool hasUtf8Bom = original.AsSpan().StartsWith(Encoding.UTF8.Preamble);
-        string newLine = File.ReadAllText(path).Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
-        Encoding declared = doc.Declaration?.Encoding is { Length: > 0 } name
-            ? Encoding.GetEncoding(name)
-            : Encoding.UTF8;
+        (Encoding encoding, int bomLength) = DetectEncoding(original, doc.Declaration?.Encoding);
+        string newLine = encoding.GetString(original, bomLength, original.Length - bomLength)
+                                 .Contains("\r\n", StringComparison.Ordinal)
+            ? "\r\n"
+            : "\n";
         var settings = new XmlWriterSettings
                        {
                            Indent = false,
                            NewLineChars = newLine,
                            NewLineHandling = NewLineHandling.Replace,
-                           Encoding = declared is UTF8Encoding ? new UTF8Encoding(hasUtf8Bom) : declared,
+                           Encoding = encoding,
+                           OmitXmlDeclaration = doc.Declaration is null,
                        };
 
+        // The original BOM bytes are copied as they are; the encoding itself never writes one.
         var buffer = new MemoryStream();
+        buffer.Write(original, 0, bomLength);
         using (var writer = XmlWriter.Create(buffer, settings))
         {
             doc.Save(writer);
         }
 
         File.WriteAllBytes(path, buffer.ToArray());
+    }
+
+    /// <summary>
+    ///     The encoding the XML reader decoded the file with, and the length of its byte order mark. As in the reader,
+    ///     a UTF-16/32 byte order mark (or UTF-16 without one, recognized from its first character) decides the
+    ///     encoding; otherwise the declared encoding does, even after a UTF-8 BOM, and UTF-8 is the default. The
+    ///     returned encoding never writes a BOM itself: <see cref="SaveXml" /> copies the original one.
+    /// </summary>
+    private static (Encoding Encoding, int BomLength) DetectEncoding(ReadOnlySpan<byte> bytes, string? declaredName)
+    {
+        if (bytes.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xFE, 0x00, 0x00]))
+        {
+            return (new UTF32Encoding(false, false), 4);
+        }
+
+        if (bytes.StartsWith((ReadOnlySpan<byte>)[0x00, 0x00, 0xFE, 0xFF]))
+        {
+            return (new UTF32Encoding(true, false), 4);
+        }
+
+        if (bytes.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xFE]))
+        {
+            return (new UnicodeEncoding(false, false), 2);
+        }
+
+        if (bytes.StartsWith((ReadOnlySpan<byte>)[0xFE, 0xFF]))
+        {
+            return (new UnicodeEncoding(true, false), 2);
+        }
+
+        if (bytes.StartsWith((ReadOnlySpan<byte>)[0x3C, 0x00]))
+        {
+            return (new UnicodeEncoding(false, false), 0);
+        }
+
+        if (bytes.StartsWith((ReadOnlySpan<byte>)[0x00, 0x3C]))
+        {
+            return (new UnicodeEncoding(true, false), 0);
+        }
+
+        int bomLength = bytes.StartsWith(Encoding.UTF8.Preamble) ? Encoding.UTF8.Preamble.Length : 0;
+        Encoding declared = declaredName is { Length: > 0 } ? Encoding.GetEncoding(declaredName) : Encoding.UTF8;
+        return (declared is UTF8Encoding ? new UTF8Encoding(false) : declared, bomLength);
     }
 
     /// <summary>Loads package XML without DTD processing (no entity-expansion attacks).</summary>
