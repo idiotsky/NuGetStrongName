@@ -224,8 +224,7 @@ Carry-over:
       and unsigned in others. Today this fails at the final verification.
     - L7: decide whether IVT friends in preserved assemblies need handling.
     - Add an Authenticode fixture for the removal warning.
-- Get an independent review of `ManifestEditor.SaveXml` (line endings and BOM), and re-run the Linux acceptance for the
-  BOM change (see the last 2026-11-26 record).
+- Get an independent review of `ManifestEditor.SaveXml` (line endings and BOM).
 
 ## Verification and Handoff Record
 
@@ -254,3 +253,9 @@ without a BOM) plus a multi-line `<description>`; the two no-BOM cases fail agai
 `dotnet test` passed 57/57. QuickBooksApi on Windows: the upstream `.psmdcp` has no BOM, so that entry now matches
 upstream and differs from the earlier output; every other entry is unchanged, `verify-package` passed, and the output
 SHA-256 is now `d2cf3e4a…`. The Linux reference manifest was regenerated; Linux was not re-run for this change.
+
+2026-11-26: Linux acceptance re-run for the BOM change on `0d1f214` (same script and host, SDK 11.0.100 reinstalled
+privately): `dotnet test` 56 passed, 0 failed, 1 skipped (`sn.exe` oracle); QuickBooksApi `signed` and `verified`;
+consumer `CONSUMER OK` on `887f7ba4a4ba02b9`; all 149 entries match the regenerated Windows reference byte-for-byte,
+including the BOM-less `.psmdcp`. The `.nupkg` SHA-256 differs by platform (Linux `4a7da26e…`, Windows `d2cf3e4a…`)
+because of ZIP container metadata; the plan compares layout and contents, not ZIP hashes.

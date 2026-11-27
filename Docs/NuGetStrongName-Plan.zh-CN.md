@@ -174,7 +174,7 @@ Carry-over:
     - L2：让规划器在签名前就识别出同名程序集在部分 TFM 中由厂商签名、在其他 TFM 中未签名的包；目前要到最终验证时才会失败。
     - L7：确定已保留程序集中的 IVT 友元是否需要处理。
     - 为 Authenticode 移除警告补充测试夹具。
-- 请人独立评审 `ManifestEditor.SaveXml`（换行符和 BOM），并针对 BOM 改动重新执行 Linux 验收（见最后一条 2026-11-26 记录）。
+- 请人独立评审 `ManifestEditor.SaveXml`（换行符和 BOM）。
 
 ## 验证与交接记录
 
@@ -198,3 +198,8 @@ Carry-over:
 有/无 BOM），并加入多行 `<description>`；两个无 BOM 的情况在旧行为下会失败。Windows 上 `dotnet test` 57/57 通过。Windows 上的
 QuickBooksApi：上游 `.psmdcp` 没有 BOM，因此该条目现在与上游一致，而与之前的产物不同；其余条目均未变化，`verify-package` 通过，输出
 SHA-256 变为 `d2cf3e4a…`。Linux 参考清单已重新生成；未针对这次改动重新运行 Linux。
+
+2026-11-26：针对 BOM 改动，在 `0d1f214` 上重新执行 Linux 验收（同一脚本和主机，重新在私有目录安装 SDK 11.0.100）：`dotnet test`
+56 个通过、0 个失败、1 个跳过（`sn.exe` 对照测试）；QuickBooksApi 状态为 `signed` 且 `verified`；消费者在 `887f7ba4a4ba02b9`
+上输出 `CONSUMER OK`；全部 149 个条目与重新生成的 Windows 参考清单逐字节一致，包括无 BOM 的 `.psmdcp`。`.nupkg` 的 SHA-256
+因 ZIP 容器元数据而随平台不同（Linux 为 `4a7da26e…`，Windows 为 `d2cf3e4a…`）；本计划比较的是包布局和内容，不比较 ZIP 哈希。
