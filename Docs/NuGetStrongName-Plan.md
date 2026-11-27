@@ -224,8 +224,6 @@ Carry-over:
       and unsigned in others. Today this fails at the final verification.
     - L7: decide whether IVT friends in preserved assemblies need handling.
     - Add an Authenticode fixture for the removal warning.
-- Run `dotnet test` on Linux for the `SaveXml` encoding fix (see the last 2026-11-26 record); Windows passed and the
-  QuickBooksApi output did not change.
 
 ## Verification and Handoff Record
 
@@ -274,3 +272,6 @@ break, and attribute line breaks are spaces. New `ManifestEditorTests` (10 byte-
 without BOM, no declaration, UTF-16 LE/BE, UTF-16 without declaration, UTF-8 BOM with Latin-1 declaration, mixed line
 endings; comments, CDATA and multi-line text included); four fail against `0d1f214`. Windows `dotnet test` 67/67;
 QuickBooksApi output unchanged (`d2cf3e4a…`, 0 entries differ from the reference). Linux not re-run for this change.
+
+2026-11-26: `dotnet test` on Linux (Ubuntu 22.04, SDK 11.0.100) on `5189154`: 67 total, 66 passed, 0 failed, 1 skipped
+(`sn.exe` oracle), including all 10 `ManifestEditorTests` cases and the 4 line-ending/BOM cases.

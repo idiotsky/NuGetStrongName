@@ -174,7 +174,6 @@ Carry-over:
     - L2：让规划器在签名前就识别出同名程序集在部分 TFM 中由厂商签名、在其他 TFM 中未签名的包；目前要到最终验证时才会失败。
     - L7：确定已保留程序集中的 IVT 友元是否需要处理。
     - 为 Authenticode 移除警告补充测试夹具。
-- 针对 `SaveXml` 编码修复在 Linux 上运行 `dotnet test`（见最后一条 2026-11-26 记录）；Windows 已通过，QuickBooksApi 产物未变化。
 
 ## 验证与交接记录
 
@@ -213,3 +212,6 @@ UTF-16BE 变成 LE），以及没有声明的清单会被加上声明。评审�
 UTF-8 CRLF/LF 有/无 BOM、无声明、UTF-16 LE/BE、无声明的 UTF-16、带 Latin-1 声明的 UTF-8 BOM、混合换行；覆盖注释、CDATA
 和多行文本），其中 4 个在 `0d1f214` 上会失败。Windows 上 `dotnet test` 67/67 通过；QuickBooksApi 产物不变（`d2cf3e4a…`，与参考清单
 0 个条目不同）。未针对这次改动重新运行 Linux。
+
+2026-11-26：在 Linux（Ubuntu 22.04，SDK 11.0.100）上对 `5189154` 运行 `dotnet test`：共 67 个，66 个通过、0 个失败、1 个跳过（`sn.exe`
+对照测试），包括全部 10 个 `ManifestEditorTests` 用例和 4 个换行符/BOM 用例。
