@@ -220,8 +220,6 @@ Carry-over:
 - Consumers should name any other custom packages whose asset types need coverage.
 - Low-severity review items deferred:
     - L1: verify enhanced (SHA-256 signature-key) strong names against the CLR's hash-algorithm precedence.
-    - L2: let the planner detect, before signing, a package whose same-named assemblies are vendor-signed in some TFMs
-      and unsigned in others. Today this fails at the final verification.
     - L7: decide whether IVT friends in preserved assemblies need handling.
 
 ## Verification and Handoff Record
@@ -281,3 +279,12 @@ gets exactly one removal warning, loses the certificate table and is strong-name
 none; a vendor strong-named assembly that also carries Authenticode stays strong-name valid, is preserved
 byte-for-byte and is not reported. Removing the warning fails the first test; warning for every rewrite fails both.
 Windows `dotnet test` 69/69; Linux not run for this test-only change.
+
+2026-11-27: Implemented L2. `SigningPlanner.Plan`, when a signing key is supplied, groups non-satellite assemblies by name
+across all asset groups; if a name would end with more than one token, every copy it would sign or re-sign becomes
+`Fail` with the kept copies and their tokens and the remedy (sign with that key or supply a strong-named build), so
+the run stops before any rewriting with "The package cannot be strong-named as requested." instead of failing at the
+final verification. The verifier check stays as a safety net; the work pre-check is unaffected. Tests: our key fails
+early with outcome `failed`, nothing rewritten and no output; the vendor key signs both copies with its token.
+Disabling the check fails the first test. Windows `dotnet test` 71/71; Linux not run (platform-independent logic).
+README documents the rule.

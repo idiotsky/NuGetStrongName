@@ -167,6 +167,33 @@ public static class SigningPlanner
             }
         }
 
+        // Same-named assemblies must end with one token across all asset groups (a netstandard library built against
+        // one copy runs against another TFM's copy), so catch a mix of kept vendor tokens and the signing key here,
+        // before any rewriting, instead of at the final verification. Skipped while only checking for work, when
+        // the key and so the final tokens are not known yet.
+        if (signingKeyToken is not null)
+        {
+            foreach (IGrouping<string, AssetPlan> sameName in nonSatellite.GroupBy(p => p.Asset.Info!.Name,
+                         StringComparer.OrdinalIgnoreCase))
+            {
+                if (sameName.Select(p => FinalToken(p) ?? "null").Distinct(StringComparer.OrdinalIgnoreCase).Count() <= 1)
+                {
+                    continue;
+                }
+
+                string kept = string.Join(", ", sameName
+                    .Where(p => p.Action is not (AssetAction.Sign or AssetAction.Resign))
+                    .Select(p => $"{p.Asset.EntryPath} ({p.Asset.Info!.PublicKeyToken ?? "null"})"));
+                foreach (AssetPlan plan in sameName.Where(p => p.Action is AssetAction.Sign or AssetAction.Resign))
+                {
+                    plan.Action = AssetAction.Fail;
+                    plan.Issues.Add($"would get public key token {signingKeyToken}, but other copies of " +
+                                    $"'{plan.Asset.Info!.Name}' keep a different token: {kept}; sign with that key " +
+                                    $"or supply a strong-named build of this framework");
+                }
+            }
+        }
+
         // Cecil drops native code (C++/CLI mixed mode) and ReadyToRun data when it rewrites an image.
         foreach (AssetPlan plan in managed.Where(p => p.Action is AssetAction.Sign or AssetAction.Resign &&
                                                       !p.Asset.Info!.IsILOnly))

@@ -62,7 +62,8 @@ nuget-strongname sign-package --package-id IppDotNetSdkForQuickBooksApiV3 --vers
 - Every managed assembly under `lib/<tfm>/`, `ref/<tfm>/` and `runtimes/<rid>/lib/<tfm>/`, in every TFM and RID,
   including satellite resource assemblies. Native images are detected and left byte-identical.
 - One key is used for the whole package, so same-named assemblies share one public key token across TFMs. Assembly
-  versions do not change.
+  versions do not change. If a same-named assembly keeps a vendor token in one TFM but needs signing in another, the run
+  fails before any rewriting unless `--key-file` is that vendor's key.
 - Within each asset group, the assemblies are treated as a set. An exact identity map is built first, then every
   affected `AssemblyRef` is rewritten, including cycles. A `runtimes/` or `ref/` group resolves names against the `lib/`
   group of the same TFM. Type names inside custom attributes (`typeof(...)` arguments) follow the new references.

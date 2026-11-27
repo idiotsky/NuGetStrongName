@@ -11,10 +11,19 @@ namespace JIT.NuGetStrongName.Tool.Tests;
 [TestFixture]
 public sealed class ReviewRegressionTests : CliTestBase
 {
-    private async Task<CliResult> SignAsync(string input)
+    private async Task<CliResult> SignAsync(string input, byte[]? key = null)
     {
-        return await RunAsync("sign-package", "--input", input, "--key-file", WriteKey(TestKeys.SigningKey),
+        return await RunAsync("sign-package", "--input", input, "--key-file", WriteKey(key ?? TestKeys.SigningKey),
             "--output", Path.Combine(Work, "out"), "--output-version", "1.0.0-signed");
+    }
+
+    /// <summary>Vendor.Lib signed with the vendor key in lib/net48 and unsigned in lib/netstandard2.0.</summary>
+    private string MixedVendorPackage()
+    {
+        return new FixturePackage { Id = "Mixed.Vendor", Version = "1.0.0" }
+            .Add("lib/net48", new FixtureAssembly { Name = "Vendor.Lib", Key = TestKeys.VendorKey })
+            .Add("lib/netstandard2.0", new FixtureAssembly { Name = "Vendor.Lib" })
+            .Write(Work);
     }
 
     [Test]
@@ -216,6 +225,35 @@ public sealed class ReviewRegressionTests : CliTestBase
         Assert.That(result.ExitCode, Is.EqualTo(0), result.ToString());
         Assert.That(result.Json.GetProperty("warnings").EnumerateArray().Select(w => w.GetString()),
             Has.Some.Contains(".signature.p7s"));
+    }
+
+    [Test]
+    public async Task Vendor_token_in_one_framework_and_unsigned_in_another_fails_before_rewriting()
+    {
+        CliResult result = await SignAsync(MixedVendorPackage());
+
+        Assert.That(result.ExitCode, Is.EqualTo(1), result.ToString());
+        Assert.That(result.StdOut, Does.Contain("The package cannot be strong-named as requested."));
+        Assert.That(result.StdOut, Does.Not.Contain("Verification of the signed package failed"));
+        Assert.That(result.StdOut, Does.Contain(
+            $"keep a different token: lib/net48/Vendor.Lib.dll ({TokenOf(TestKeys.VendorKey)}); sign with that key"));
+        Assert.That(result.Assembly("lib/netstandard2.0", "Vendor.Lib.dll").GetProperty("outcome").GetString(),
+            Is.EqualTo("failed"));
+        Assert.That(result.StdErr, Does.Not.Contain("sign: "), "nothing may be rewritten");
+        Assert.That(Directory.Exists(Path.Combine(Work, "out")), Is.False);
+    }
+
+    [Test]
+    public async Task Vendor_token_in_one_framework_signs_with_the_vendor_key()
+    {
+        CliResult result = await SignAsync(MixedVendorPackage(), TestKeys.VendorKey);
+
+        Assert.That(result.ExitCode, Is.EqualTo(0), result.ToString());
+        foreach (string group in new[] { "lib/net48", "lib/netstandard2.0" })
+        {
+            Assert.That(result.Assembly(group, "Vendor.Lib.dll").GetProperty("publicKeyToken").GetString(),
+                Is.EqualTo(TokenOf(TestKeys.VendorKey)), group);
+        }
     }
 
     [Test]
