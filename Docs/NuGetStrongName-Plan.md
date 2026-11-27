@@ -224,8 +224,7 @@ Carry-over:
       and unsigned in others. Today this fails at the final verification.
     - L7: decide whether IVT friends in preserved assemblies need handling.
     - Add an Authenticode fixture for the removal warning.
-- Get an independent review of the line-ending fix in `ManifestEditor.SaveXml`, and re-run the Linux acceptance on the
-  committed code (see the 2026-11-26 record).
+- Get an independent review of the line-ending fix in `ManifestEditor.SaveXml`.
 
 ## Verification and Handoff Record
 
@@ -240,3 +239,9 @@ commit, the code got behavior-preserving cleanups: `m_` private-field naming, a 
 reformatting, string interpolation, a closure-free test listener, a new `StringExtensions.cs` helper, and removal of the
 unused `AssemblyReferenceInfo.Version`/`Culture`. Windows `dotnet test` passed 55/55 on the committed code; Linux was
 not re-run. Slice 1 is done; next work is in Carry-over.
+
+2026-11-26: Linux acceptance re-run on the committed code (`f94729e`) with the same script and host (SDK 11.0.100
+reinstalled privately): `dotnet test` 54 passed, 0 failed, 1 skipped (`sn.exe` oracle); QuickBooksApi `signed` (48
+assemblies) and `verified`; consumer `CONSUMER OK` on `887f7ba4a4ba02b9`; comparison with the Windows output matched
+every field and all 149 entries byte-for-byte. The output SHA-256 equals the earlier Linux run, so the cleanups did not
+change the output.

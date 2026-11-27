@@ -174,7 +174,7 @@ Carry-over:
     - L2：让规划器在签名前就识别出同名程序集在部分 TFM 中由厂商签名、在其他 TFM 中未签名的包；目前要到最终验证时才会失败。
     - L7：确定已保留程序集中的 IVT 友元是否需要处理。
     - 为 Authenticode 移除警告补充测试夹具。
-- 请人独立评审 `ManifestEditor.SaveXml` 中的换行符修复，并在已提交的代码上重新执行 Linux 验收（见 2026-11-26 的记录）。
+- 请人独立评审 `ManifestEditor.SaveXml` 中的换行符修复。
 
 ## 验证与交接记录
 
@@ -187,3 +187,8 @@ Carry-over:
 前缀命名、根命名空间加 `JIT.` 前缀、IDE 重新排版、改用字符串插值、测试监听器去掉闭包、新增 `StringExtensions.cs`
 辅助类，以及删除未使用的 `AssemblyReferenceInfo.Version`/`Culture`。已提交的代码在 Windows 上 `dotnet test` 55/55 通过；未在 Linux
 上重新运行。切片 1 已完成，后续工作见 Carry-over。
+
+2026-11-26：在已提交的代码（`f94729e`）上，用同一脚本和主机重新执行 Linux 验收（重新在私有目录安装 SDK 11.0.100）：`dotnet test`
+54 个通过、0 个失败、1 个跳过（`sn.exe` 对照测试）；QuickBooksApi 状态为 `signed`（48 个程序集）且 `verified`；消费者在
+`887f7ba4a4ba02b9` 上输出 `CONSUMER OK`；与 Windows 产物比较，所有字段和全部 149 个条目逐字节一致。输出 SHA-256
+与之前的 Linux 运行相同，说明这些整理没有改变输出。
