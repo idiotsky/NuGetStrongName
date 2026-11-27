@@ -174,7 +174,7 @@ Carry-over:
     - L2：让规划器在签名前就识别出同名程序集在部分 TFM 中由厂商签名、在其他 TFM 中未签名的包；目前要到最终验证时才会失败。
     - L7：确定已保留程序集中的 IVT 友元是否需要处理。
     - 为 Authenticode 移除警告补充测试夹具。
-- 请人独立评审 `ManifestEditor.SaveXml` 中的换行符修复。
+- 请人独立评审 `ManifestEditor.SaveXml`（换行符和 BOM），并针对 BOM 改动重新执行 Linux 验收（见最后一条 2026-11-26 记录）。
 
 ## 验证与交接记录
 
@@ -192,3 +192,9 @@ Carry-over:
 54 个通过、0 个失败、1 个跳过（`sn.exe` 对照测试）；QuickBooksApi 状态为 `signed`（48 个程序集）且 `verified`；消费者在
 `887f7ba4a4ba02b9` 上输出 `CONSUMER OK`；与 Windows 产物比较，所有字段和全部 149 个条目逐字节一致。输出 SHA-256
 与之前的 Linux 运行相同，说明这些整理没有改变输出。
+
+2026-11-26：评审了 `ManifestEditor.SaveXml` 的换行符修复（由修复作者本人评审，不算独立评审）：实现正确，探测确认 CRLF 和 LF
+文件都保留原有换行符，多行文本内容也一样。另将 `SaveXml` 改为同时保留 UTF-8 BOM 的有无，而不是总是写入 BOM；回归测试扩展为四种情况（CRLF/LF，
+有/无 BOM），并加入多行 `<description>`；两个无 BOM 的情况在旧行为下会失败。Windows 上 `dotnet test` 57/57 通过。Windows 上的
+QuickBooksApi：上游 `.psmdcp` 没有 BOM，因此该条目现在与上游一致，而与之前的产物不同；其余条目均未变化，`verify-package` 通过，输出
+SHA-256 变为 `d2cf3e4a…`。Linux 参考清单已重新生成；未针对这次改动重新运行 Linux。

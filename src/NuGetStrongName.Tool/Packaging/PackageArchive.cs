@@ -229,23 +229,26 @@ public static class ManifestEditor
     }
 
     /// <summary>
-    ///     Saves without reformatting, keeping the file's original line endings. The XML reader normalizes CRLF to
-    ///     LF and <see cref="XDocument.Save(string, SaveOptions)" /> would write the platform's newline, so the same
-    ///     package would otherwise produce different manifests on Windows and Linux.
+    ///     Saves without reformatting, keeping the file's original line endings and UTF-8 byte order mark. The XML
+    ///     reader normalizes CRLF to LF and <see cref="XDocument.Save(string, SaveOptions)" /> would write the
+    ///     platform's newline and always a BOM, so the same package would otherwise produce different manifests on
+    ///     Windows and Linux, or differ from its upstream bytes. Mixed line endings are written as CRLF.
     /// </summary>
     private static void SaveXml(XDocument doc, string path)
     {
+        byte[] original = File.ReadAllBytes(path);
+        bool hasUtf8Bom = original.AsSpan().StartsWith(Encoding.UTF8.Preamble);
         string newLine = File.ReadAllText(path).Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+        Encoding declared = doc.Declaration?.Encoding is { Length: > 0 } name
+            ? Encoding.GetEncoding(name)
+            : Encoding.UTF8;
         var settings = new XmlWriterSettings
                        {
                            Indent = false,
                            NewLineChars = newLine,
                            NewLineHandling = NewLineHandling.Replace,
+                           Encoding = declared is UTF8Encoding ? new UTF8Encoding(hasUtf8Bom) : declared,
                        };
-        if (doc.Declaration?.Encoding is { Length: > 0 } encoding)
-        {
-            settings.Encoding = Encoding.GetEncoding(encoding);
-        }
 
         var buffer = new MemoryStream();
         using (var writer = XmlWriter.Create(buffer, settings))

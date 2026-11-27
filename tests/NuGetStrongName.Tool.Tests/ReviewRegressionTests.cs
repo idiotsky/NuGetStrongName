@@ -31,11 +31,20 @@ public sealed class ReviewRegressionTests : CliTestBase
         Assert.That(Directory.Exists(Path.Combine(Work, "out")), Is.False);
     }
 
-    [TestCase("\r\n")]
-    [TestCase("\n")]
-    public async Task Edited_manifests_keep_their_line_endings_on_every_platform(string newLine)
+    [TestCase("\r\n", true)]
+    [TestCase("\r\n", false)]
+    [TestCase("\n", true)]
+    [TestCase("\n", false)]
+    public async Task Edited_manifests_keep_their_line_endings_and_bom_on_every_platform(string newLine, bool bom)
     {
-        string input = new FixturePackage { Id = "Line.Endings", Version = "1.0.0", NewLine = newLine }
+        string input = new FixturePackage
+                       {
+                           Id = "Line.Endings",
+                           Version = "1.0.0",
+                           NewLine = newLine,
+                           WithUtf8Bom = bom,
+                           Description = "first line\nsecond line",
+                       }
             .Add("lib/net48", new FixtureAssembly { Name = "Line.Endings" })
             .Write(Work);
 
@@ -45,11 +54,16 @@ public sealed class ReviewRegressionTests : CliTestBase
         Dictionary<string, byte[]> entries = ReadEntries(result.Json.GetProperty("outputPath").GetString()!);
         foreach (string name in new[] { "Line.Endings.nuspec", "package/services/metadata/core-properties/abc.psmdcp" })
         {
-            string text = Encoding.UTF8.GetString(entries[name]);
+            byte[] bytes = entries[name];
+            Assert.That(bytes.AsSpan().StartsWith(Encoding.UTF8.Preamble), Is.EqualTo(bom), $"{name} changed its BOM");
+            string text = new UTF8Encoding(false).GetString(bytes);
             Assert.That(text, Does.Contain("1.0.0-signed"), name);
             Assert.That(text.ReplaceLineEndings(newLine), Is.EqualTo(text), $"{name} changed its line endings");
             Assert.That(text, Does.Contain(newLine), name);
         }
+
+        Assert.That(new UTF8Encoding(false).GetString(entries["Line.Endings.nuspec"]),
+            Does.Contain($"<description>first line{newLine}second line</description>"), "multi-line text content");
     }
 
     [Test]

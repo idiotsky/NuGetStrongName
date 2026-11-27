@@ -20,6 +20,11 @@ public sealed class FixturePackage
     /// <summary>Line ending for the generated XML parts; null keeps whatever this source file was checked out with.</summary>
     public string? NewLine { get; init; }
 
+    /// <summary>Writes the generated XML parts with a UTF-8 byte order mark.</summary>
+    public bool WithUtf8Bom { get; init; }
+
+    public string Description { get; init; } = "fixture";
+
     public FixturePackage Add(string entryPath, byte[] content)
     {
         Files[entryPath] = content;
@@ -84,7 +89,7 @@ public sealed class FixturePackage
                     <id>{Id}</id>
                     <version>{Version}</version>
                     <authors>test</authors>
-                    <description>fixture</description>
+                    <description>{Description}</description>
                     <dependencies>{string.Concat(groups)}</dependencies>
                   </metadata>
                 </package>
@@ -99,6 +104,11 @@ public sealed class FixturePackage
         }
 
         using Stream stream = zip.CreateEntry(name).Open();
+        if (WithUtf8Bom)
+        {
+            stream.Write(Encoding.UTF8.Preamble);
+        }
+
         stream.Write(Encoding.UTF8.GetBytes(content));
     }
 }

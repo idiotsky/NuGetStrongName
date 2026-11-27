@@ -224,7 +224,8 @@ Carry-over:
       and unsigned in others. Today this fails at the final verification.
     - L7: decide whether IVT friends in preserved assemblies need handling.
     - Add an Authenticode fixture for the removal warning.
-- Get an independent review of the line-ending fix in `ManifestEditor.SaveXml`.
+- Get an independent review of `ManifestEditor.SaveXml` (line endings and BOM), and re-run the Linux acceptance for the
+  BOM change (see the last 2026-11-26 record).
 
 ## Verification and Handoff Record
 
@@ -245,3 +246,11 @@ reinstalled privately): `dotnet test` 54 passed, 0 failed, 1 skipped (`sn.exe` o
 assemblies) and `verified`; consumer `CONSUMER OK` on `887f7ba4a4ba02b9`; comparison with the Windows output matched
 every field and all 149 entries byte-for-byte. The output SHA-256 equals the earlier Linux run, so the cleanups did not
 change the output.
+
+2026-11-26: Reviewed the `ManifestEditor.SaveXml` line-ending fix (by its author, so not independent): correct, and
+probes confirmed CRLF and LF files keep their endings, including inside multi-line text. Changed `SaveXml` to also keep
+the UTF-8 BOM state instead of always writing one, and extended the regression test to four cases (CRLF/LF, with and
+without a BOM) plus a multi-line `<description>`; the two no-BOM cases fail against the old behavior. Windows
+`dotnet test` passed 57/57. QuickBooksApi on Windows: the upstream `.psmdcp` has no BOM, so that entry now matches
+upstream and differs from the earlier output; every other entry is unchanged, `verify-package` passed, and the output
+SHA-256 is now `d2cf3e4a…`. The Linux reference manifest was regenerated; Linux was not re-run for this change.
