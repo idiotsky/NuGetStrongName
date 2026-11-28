@@ -138,7 +138,7 @@ public sealed class SignPackageTests : CliTestBase
         Assert.That(result.ExitCode, Is.EqualTo(0), result.ToString());
 
         Dictionary<string, byte[]> signed = ReadEntries(result.Json.GetProperty("outputPath").GetString()!);
-        string publicKeyHex = Convert.ToHexStringLower(StrongNameKey.FromBlob(TestKeys.SigningKey).PublicKey);
+        string publicKeyHex = PublicKeyOf(TestKeys.SigningKey);
         List<string> core = AttributeBlobs(signed["lib/net48/Vendor.Core.dll"]);
         Assert.That(core, Has.Some.Contains($"Vendor.Service, PublicKey={publicKeyHex}"));
         Assert.That(core.Single(b => b.Contains("Vendor.Tests")), Does.Not.Contain("PublicKey"),

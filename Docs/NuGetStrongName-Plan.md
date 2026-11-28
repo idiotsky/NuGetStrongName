@@ -220,7 +220,6 @@ Carry-over:
 - Consumers should name any other custom packages whose asset types need coverage.
 - Low-severity review items deferred:
     - L1: verify enhanced (SHA-256 signature-key) strong names against the CLR's hash-algorithm precedence.
-    - L7: decide whether IVT friends in preserved assemblies need handling.
 
 ## Verification and Handoff Record
 
@@ -288,3 +287,15 @@ final verification. The verifier check stays as a safety net; the work pre-check
 early with outcome `failed`, nothing rewritten and no output; the vendor key signs both copies with its token.
 Disabling the check fails the first test. Windows `dotnet test` 71/71; Linux not run (platform-independent logic).
 README documents the rule.
+
+2026-11-27: Implemented L7 and the related friend-key gap. `AssemblyInspector` now records the assembly's public key
+and its `InternalsVisibleTo` entries, parsed by `FriendAssembly.Parse` ("Name" or "Name, PublicKey=hex"; anything else
+is ignored by planner and rewriter alike). With a signing key, `SigningPlanner.Plan` fails a friend it would sign or
+re-sign when a preserved assembly names that friend with a different key, so the run stops before rewriting instead
+of producing a friend that loses access at run time. `SignedNames` is replaced by a per-assembly `FriendKeys` map: each
+in-package friend (resolved like references) gets the full public key of its final identity, the signing key or a
+preserved friend's own key; entries already naming that key and friends outside the package are untouched. Tests: our
+key fails early naming the grantor and its token; the vendor key signs the friend; a rewritten assembly names a
+preserved friend by its own key, a signed friend by ours (replacing a stale key) and leaves an outside friend alone;
+`FriendAssembly.Parse` cases. Disabling the preserved-grantor check fails 1 test; writing the signing key for preserved
+friends fails 1. Windows `dotnet test` 80/80; Linux not run (platform-independent logic). README documents both rules.

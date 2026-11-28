@@ -67,7 +67,10 @@ nuget-strongname sign-package --package-id IppDotNetSdkForQuickBooksApiV3 --vers
 - Within each asset group, the assemblies are treated as a set. An exact identity map is built first, then every
   affected `AssemblyRef` is rewritten, including cycles. A `runtimes/` or `ref/` group resolves names against the `lib/`
   group of the same TFM. Type names inside custom attributes (`typeof(...)` arguments) follow the new references.
-  `InternalsVisibleTo` friends that are signed in the same package get the full public key.
+  In a rewritten assembly, each `InternalsVisibleTo` friend in the same package is named by the full public key of its
+  final identity: the signing key, or the key a preserved friend keeps. Friends outside the package are left unchanged.
+  A preserved assembly cannot be edited, so if its `InternalsVisibleTo` names an in-package friend with a key other than
+  `--key-file`, the run fails before any rewriting instead of signing a friend that would lose access at run time.
 - Assemblies with a valid existing signature are preserved byte-for-byte. If one of them would need a rewrite, the run
   fails unless the supplied key is its own key. An implementation assembly whose signature does not verify is treated as
   not strong-named. A reference assembly (`ref/` or `[ReferenceAssembly]`) only needs a public key, because public

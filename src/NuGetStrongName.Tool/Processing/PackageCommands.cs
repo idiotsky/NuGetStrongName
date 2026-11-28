@@ -118,7 +118,7 @@ public sealed class PackageCommands(Action<string> diagnostics)
             try
             {
                 results[assetPlan] = AssemblyRewriter.Rewrite(
-                    assetPlan.Asset.FullPath, key, assetPlan.ReferenceRewrites, plan.SignedNames, searchDirectories);
+                    assetPlan.Asset.FullPath, key, assetPlan.ReferenceRewrites, assetPlan.FriendKeys, searchDirectories);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

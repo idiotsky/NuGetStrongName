@@ -1,4 +1,5 @@
 using JIT.NuGetStrongName.Inspection;
+using JIT.NuGetStrongName.Signing;
 
 namespace JIT.NuGetStrongName.Processing;
 
@@ -34,18 +35,18 @@ public sealed class AssetPlan
     /// <summary>Assembly reference name → public key token to write.</summary>
     public Dictionary<string, string> ReferenceRewrites { get; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    ///     InternalsVisibleTo friend name → full public key (hex) to write, null meaning the signing key. Only friends in
+    ///     this package whose entry does not already name their final key.
+    /// </summary>
+    public Dictionary<string, string?> FriendKeys { get; } = new(StringComparer.OrdinalIgnoreCase);
+
     public List<string> Issues { get; } = [];
 }
 
 public sealed class SigningPlan
 {
     public required IReadOnlyList<AssetPlan> Assets { get; init; }
-
-    /// <summary>
-    ///     Names of every non-satellite assembly this package signs or re-signs (used to add the signing key's
-    ///     public key to matching InternalsVisibleTo friends).
-    /// </summary>
-    public required IReadOnlySet<string> SignedNames { get; init; }
 
     public bool RequiresAssemblyWork =>
         Assets.Any(a => a.Action is AssetAction.Sign or AssetAction.Resign or AssetAction.Fail);
@@ -192,6 +193,28 @@ public static class SigningPlanner
                                     $"or supply a strong-named build of this framework");
                 }
             }
+
+            // A preserved assembly is never edited, so the keys in its InternalsVisibleTo entries are fixed: a friend
+            // in this package signed with another key would lose access to the internals it was built against, which
+            // only fails at run time.
+            foreach (AssetPlan granting in nonSatellite.Where(p => p.Action == AssetAction.Preserve))
+            {
+                foreach (FriendAssembly friend in granting.Asset.Info!.InternalsVisibleTo
+                             .Where(f => f.PublicKey is not null))
+                {
+                    string grantedToken = TokenOfKey(friend.PublicKey!);
+                    if (grantedToken.EqualsIgnoreCase(signingKeyToken) ||
+                        Resolve(granting, friend.Name) is not { Action: AssetAction.Sign or AssetAction.Resign } plan)
+                    {
+                        continue;
+                    }
+
+                    plan.Action = AssetAction.Fail;
+                    plan.Issues.Add($"would get public key token {signingKeyToken}, but {granting.Asset.EntryPath} only " +
+                                    $"grants its internals to '{friend.Name}' with public key token {grantedToken}; " +
+                                    $"sign with that key or supply a strong-named build of this assembly");
+                }
+            }
         }
 
         // Cecil drops native code (C++/CLI mixed mode) and ReadyToRun data when it rewrites an image.
@@ -210,12 +233,44 @@ public static class SigningPlanner
             plan.Action = AssetAction.Fail;
         }
 
-        HashSet<string> signedNames = nonSatellite
-            .Where(p => p.Action is AssetAction.Sign or AssetAction.Resign)
-            .Select(p => p.Asset.Info!.Name)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // InternalsVisibleTo entries of the assemblies being rewritten name each in-package friend by the full public
+        // key of its final identity: the signing key, or the key a preserved friend keeps.
+        if (signingKeyToken is not null)
+        {
+            foreach (AssetPlan plan in managed.Where(p => p.Action is AssetAction.Sign or AssetAction.Resign))
+            {
+                foreach (FriendAssembly friend in plan.Asset.Info!.InternalsVisibleTo)
+                {
+                    if (Resolve(plan, friend.Name) is not { } target)
+                    {
+                        continue;
+                    }
 
-        return new SigningPlan { Assets = plans, SignedNames = signedNames };
+                    bool signed = target.Action is AssetAction.Sign or AssetAction.Resign;
+                    string? key = signed ? null : target.Asset.Info!.PublicKey;
+                    if (!signed && target.Asset.Info!.PublicKey is null)
+                    {
+                        continue;
+                    }
+
+                    bool alreadyNamed = friend.PublicKey is not null &&
+                                        (key is null
+                                            ? TokenOfKey(friend.PublicKey).EqualsIgnoreCase(signingKeyToken)
+                                            : friend.PublicKey.EqualsIgnoreCase(key));
+                    if (!alreadyNamed)
+                    {
+                        plan.FriendKeys[friend.Name] = key;
+                    }
+                }
+            }
+        }
+
+        return new SigningPlan { Assets = plans };
+    }
+
+    private static string TokenOfKey(string publicKeyHex)
+    {
+        return Convert.ToHexStringLower(StrongNameIdentity.ComputeToken(Convert.FromHexString(publicKeyHex)));
     }
 
     private static bool IsSatellite(AssetPlan plan)

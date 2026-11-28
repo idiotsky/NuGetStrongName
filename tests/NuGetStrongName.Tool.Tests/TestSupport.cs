@@ -102,6 +102,12 @@ public abstract class CliTestBase
         return StrongNameKey.FromBlob(key).PublicKeyTokenHex;
     }
 
+    /// <summary>The key's full public key as lower-case hex, as written in InternalsVisibleTo.</summary>
+    protected static string PublicKeyOf(byte[] key)
+    {
+        return Convert.ToHexStringLower(StrongNameKey.FromBlob(key).PublicKey);
+    }
+
     protected static string Sha256(string path)
     {
         return Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(path)));

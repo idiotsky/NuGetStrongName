@@ -1,4 +1,5 @@
 using System.Reflection.PortableExecutable;
+using JIT.NuGetStrongName.Inspection;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 
@@ -16,7 +17,7 @@ public static class AssemblyRewriter
         string path,
         StrongNameKey key,
         IReadOnlyDictionary<string, string> referenceRewrites,
-        IReadOnlySet<string> signedFriendNames,
+        IReadOnlyDictionary<string, string?> friendKeys,
         IEnumerable<string> searchDirectories)
     {
         var warnings = new List<string>();
@@ -67,7 +68,7 @@ public static class AssemblyRewriter
             }
         }
 
-        RewriteInternalsVisibleTo(assembly, key, signedFriendNames);
+        RewriteInternalsVisibleTo(assembly, key, friendKeys);
 
         assembly.Name.PublicKey = key.PublicKey;
         assembly.Name.HasPublicKey = true;
@@ -89,25 +90,25 @@ public static class AssemblyRewriter
         return new RewriteResult(rewritten, warnings);
     }
 
+    /// <summary>Rewrites each listed InternalsVisibleTo entry to "Name, PublicKey=hex"; other entries are unchanged.</summary>
+    /// <param name="assembly">The assembly being rewritten, whose assembly-level attributes are edited in place.</param>
+    /// <param name="key">The signing key, whose public key is written for friends mapped to null.</param>
+    /// <param name="friendKeys">Friend name → full public key (hex) to write, null meaning the signing key.</param>
     private static void RewriteInternalsVisibleTo(AssemblyDefinition assembly, StrongNameKey key,
-        IReadOnlySet<string> signedFriendNames)
+        IReadOnlyDictionary<string, string?> friendKeys)
     {
-        string publicKeyHex = Convert.ToHexStringLower(key.PublicKey);
+        string signingKeyHex = Convert.ToHexStringLower(key.PublicKey);
         const string internalsVisibleToAttribute = "System.Runtime.CompilerServices.InternalsVisibleToAttribute";
         foreach (CustomAttribute attribute in assembly.CustomAttributes.Where
                  (a => a.AttributeType.FullName == internalsVisibleToAttribute &&
                        a.ConstructorArguments.Count == 1))
         {
-            if (attribute.ConstructorArguments[0].Value is not string friend || friend.ContainsIgnoreCase("PublicKey"))
-            {
-                continue;
-            }
-
-            string friendName = friend.Split(',')[0].Trim();
-            if (signedFriendNames.Contains(friendName))
+            // Parse exactly as the inspector did, so only entries the planner looked at change.
+            if (attribute.ConstructorArguments[0].Value is string value && FriendAssembly.Parse(value) is { } friend &&
+                friendKeys.TryGetValue(friend.Name, out string? friendKey))
             {
                 attribute.ConstructorArguments[0] = new CustomAttributeArgument(
-                    attribute.ConstructorArguments[0].Type, $"{friendName}, PublicKey={publicKeyHex}");
+                    attribute.ConstructorArguments[0].Type, $"{friend.Name}, PublicKey={friendKey ?? signingKeyHex}");
             }
         }
     }

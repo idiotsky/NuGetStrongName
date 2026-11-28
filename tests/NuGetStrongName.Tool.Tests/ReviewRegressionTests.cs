@@ -26,6 +26,19 @@ public sealed class ReviewRegressionTests : CliTestBase
             .Write(Work);
     }
 
+    /// <summary>Vendor.Core, signed with the vendor key, grants its internals to Vendor.Friend, which is unsigned.</summary>
+    private string PreservedGrantorPackage()
+    {
+        return new FixturePackage { Id = "Ivt.Vendor", Version = "1.0.0" }
+            .Add("lib/net48", new FixtureAssembly
+                              {
+                                  Name = "Vendor.Core", Key = TestKeys.VendorKey,
+                                  InternalsVisibleTo = [$"Vendor.Friend, PublicKey={PublicKeyOf(TestKeys.VendorKey)}"]
+                              })
+            .Add("lib/net48", new FixtureAssembly { Name = "Vendor.Friend" })
+            .Write(Work);
+    }
+
     [Test]
     public async Task Mixed_mode_image_is_never_rewritten()
     {
@@ -254,6 +267,69 @@ public sealed class ReviewRegressionTests : CliTestBase
             Assert.That(result.Assembly(group, "Vendor.Lib.dll").GetProperty("publicKeyToken").GetString(),
                 Is.EqualTo(TokenOf(TestKeys.VendorKey)), group);
         }
+    }
+
+    [Test]
+    public async Task Friend_of_a_preserved_assembly_fails_when_signed_with_another_key()
+    {
+        CliResult result = await SignAsync(PreservedGrantorPackage());
+
+        Assert.That(result.ExitCode, Is.EqualTo(1), result.ToString());
+        Assert.That(result.StdOut, Does.Contain("The package cannot be strong-named as requested."));
+        Assert.That(result.StdOut, Does.Contain(
+            $"lib/net48/Vendor.Core.dll only grants its internals to 'Vendor.Friend' with public key token " +
+            $"{TokenOf(TestKeys.VendorKey)}; sign with that key"));
+        Assert.That(result.Assembly("lib/net48", "Vendor.Friend.dll").GetProperty("outcome").GetString(),
+            Is.EqualTo("failed"));
+        Assert.That(result.StdErr, Does.Not.Contain("sign: "), "nothing may be rewritten");
+        Assert.That(Directory.Exists(Path.Combine(Work, "out")), Is.False);
+    }
+
+    [Test]
+    public async Task Friend_of_a_preserved_assembly_signs_with_the_granted_key()
+    {
+        CliResult result = await SignAsync(PreservedGrantorPackage(), TestKeys.VendorKey);
+
+        Assert.That(result.ExitCode, Is.EqualTo(0), result.ToString());
+        Assert.That(result.Assembly("lib/net48", "Vendor.Friend.dll").GetProperty("publicKeyToken").GetString(),
+            Is.EqualTo(TokenOf(TestKeys.VendorKey)));
+    }
+
+    [Test]
+    public async Task Internals_visible_to_names_each_in_package_friend_by_its_final_key()
+    {
+        string vendorKey = PublicKeyOf(TestKeys.VendorKey);
+        string input = new FixturePackage { Id = "Ivt.Friends", Version = "1.0.0" }
+            .Add("lib/net48", new FixtureAssembly
+                              {
+                                  Name = "App",
+                                  InternalsVisibleTo =
+                                      ["Kept.Helper", $"Signed.Helper, PublicKey={vendorKey}", "App.Tests"]
+                              })
+            .Add("lib/net48", new FixtureAssembly { Name = "Kept.Helper", Key = TestKeys.VendorKey })
+            .Add("lib/net48", new FixtureAssembly { Name = "Signed.Helper" })
+            .Write(Work);
+
+        CliResult result = await SignAsync(input);
+
+        Assert.That(result.ExitCode, Is.EqualTo(0), result.ToString());
+        byte[] app = ReadEntries(result.Json.GetProperty("outputPath").GetString()!)["lib/net48/App.dll"];
+        Assert.That(Inspect(app)!.InternalsVisibleTo, Is.EquivalentTo([
+            new FriendAssembly("Kept.Helper", vendorKey),
+            new FriendAssembly("Signed.Helper", PublicKeyOf(TestKeys.SigningKey)),
+            new FriendAssembly("App.Tests", null)
+        ]), "a preserved friend keeps its own key, a signed friend gets ours, an outside friend is untouched");
+    }
+
+    [TestCase("Friend", "Friend", null)]
+    [TestCase(" Friend , PublicKey=00AB ", "Friend", "00ab")]
+    [TestCase("Friend, PublicKeyToken=0011223344556677", null, null)]
+    [TestCase("Friend, PublicKey=zz", null, null)]
+    [TestCase("Friend, Version=1.0.0.0, PublicKey=00ab", null, null)]
+    [TestCase("", null, null)]
+    public void Internals_visible_to_values_parse_only_name_and_public_key(string value, string? name, string? key)
+    {
+        Assert.That(FriendAssembly.Parse(value), Is.EqualTo(name is null ? null : new FriendAssembly(name, key)));
     }
 
     [Test]

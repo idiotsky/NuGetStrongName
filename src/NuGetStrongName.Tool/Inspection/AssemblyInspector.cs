@@ -15,8 +15,10 @@ public sealed record AssemblyInfo(
     SignatureState Signature,
     bool IsReferenceAssembly,
     IReadOnlyList<AssemblyReferenceInfo> References,
-    bool IsILOnly = true,
-    bool HasAuthenticode = false)
+    bool IsILOnly,
+    bool HasAuthenticode,
+    string? PublicKey,
+    IReadOnlyList<FriendAssembly> InternalsVisibleTo)
 {
     public bool HasPublicKey => PublicKeyToken is not null;
 
@@ -91,7 +93,9 @@ public static class AssemblyInspector
                 HasReferenceAssemblyAttribute(md),
                 references,
                 (corHeader.Flags & CorFlags.ILOnly) != 0 && corHeader.ManagedNativeHeaderDirectory.Size == 0,
-                pe.PEHeaders.PEHeader!.CertificateTableDirectory.Size > 0);
+                pe.PEHeaders.PEHeader!.CertificateTableDirectory.Size > 0,
+                publicKey.Length == 0 ? null : Convert.ToHexStringLower(publicKey),
+                ReadInternalsVisibleTo(md));
         }
         catch (BadImageFormatException ex)
         {
@@ -111,6 +115,32 @@ public static class AssemblyInspector
 
     private static bool HasReferenceAssemblyAttribute(MetadataReader md)
     {
+        return AssemblyAttributes(md, "ReferenceAssemblyAttribute").Any();
+    }
+
+    private static List<FriendAssembly> ReadInternalsVisibleTo(MetadataReader md)
+    {
+        var friends = new List<FriendAssembly>();
+        foreach (CustomAttribute attribute in AssemblyAttributes(md, "InternalsVisibleToAttribute"))
+        {
+            BlobReader blob = md.GetBlobReader(attribute.Value);
+            if (blob.Length < 2 || blob.ReadUInt16() != 1)
+            {
+                continue; // no custom attribute prolog
+            }
+
+            if (blob.ReadSerializedString() is { } value && FriendAssembly.Parse(value) is { } friend)
+            {
+                friends.Add(friend);
+            }
+        }
+
+        return friends;
+    }
+
+    /// <summary>Assembly-level attributes of the given System.Runtime.CompilerServices type.</summary>
+    private static IEnumerable<CustomAttribute> AssemblyAttributes(MetadataReader md, string typeName)
+    {
         foreach (CustomAttributeHandle handle in md.GetAssemblyDefinition().GetCustomAttributes())
         {
             CustomAttribute attribute = md.GetCustomAttribute(handle);
@@ -123,14 +153,12 @@ public static class AssemblyInspector
             if (parent.Kind == HandleKind.TypeReference)
             {
                 TypeReference type = md.GetTypeReference((TypeReferenceHandle)parent);
-                if (md.StringComparer.Equals(type.Name, "ReferenceAssemblyAttribute")
+                if (md.StringComparer.Equals(type.Name, typeName)
                     && md.StringComparer.Equals(type.Namespace, "System.Runtime.CompilerServices"))
                 {
-                    return true;
+                    yield return attribute;
                 }
             }
         }
-
-        return false;
     }
 }
