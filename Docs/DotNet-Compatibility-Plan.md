@@ -1,6 +1,6 @@
 # .NET Compatibility — Implementation Plan
 
-Status: pending
+Status: in progress
 Slice tag: `compat`
 Delivery: Acceptance checks and a recorded diff review are required per slice. No commit or publication without explicit user authorization. Verified changes may be delivered without a commit; stage only explicit paths belonging to the work.
 
@@ -29,11 +29,11 @@ Inspected on 2026-11-26, branch `main`:
 
 ## Slices
 
-| # | Outcome                                                         | Status  | Depends on |
-|---|-----------------------------------------------------------------|---------|------------|
-| 1 | Tool and tests build and execute on .NET 10 and 11              | pending | None       |
-| 2 | Real compiled inputs pass the compatibility matrix              | pending | 1          |
-| 3 | Packed tool passes isolated installation and release acceptance | pending | 1, 2       |
+| # | Outcome                                                         | Status      | Depends on |
+|---|-----------------------------------------------------------------|-------------|------------|
+| 1 | Tool and tests build and execute on .NET 10 and 11              | done        | None       |
+| 2 | Real compiled inputs pass the compatibility matrix              | pending     | 1          |
+| 3 | Packed tool passes isolated installation and release acceptance | pending     | 1, 2       |
 
 ### Slice 1 — Dual Runtime Targets
 
@@ -42,8 +42,10 @@ Inspected on 2026-11-26, branch `main`:
 - Depends on: None.
 - Acceptance: Given the pinned SDK and .NET 10/11 runtimes, When the Release suite runs separately for each TFM on Windows and Linux, Then both pass without changing CLI contracts or tool signing identity.
 - Verification: `dotnet --info`; `dotnet --list-runtimes`; `dotnet test NuGetStrongName.slnx -c Release -f net10.0`; repeat with `-f net11.0`. Inspect restore compatibility warnings and verify both tool assemblies' public key tokens. Record OS, SDK/runtime versions and results.
-- Decisions: Keep dependency pins unless incompatible; do not remove the security pin to make restore pass. SDK installation is a prerequisite, not evidence of runtime availability.
-- Resume: Inspect current diffs and dependency assets, then add targets and run the matrix. Missing environments remain unverified, not passed.
+- Decisions: Keep dependency pins unless incompatible; do not remove the security pin to make restore pass. SDK installation is a prerequisite, not evidence of runtime availability. 2026-11-30: all pins kept; every pinned package restores for `net10.0` without compatibility warnings. The only .NET 10 incompatibility was `TextWriter.WriteLineAsync(string, CancellationToken)`, an overload that exists only in .NET 11; the six calls in `CliApp` now pass `string.AsMemory()` to the `ReadOnlyMemory<char>` overload available in both, with the same output and cancellation. The SDK pin and shared source are unchanged.
+- Verification (2026-11-30, Windows 11 Enterprise 10.0.26300 x64, SDK 11.0.100, runtimes 10.0.15 and 11.0.0): `dotnet build NuGetStrongName.slnx -c Release` 0 warnings, 0 errors for both TFMs. `dotnet test NuGetStrongName.slnx -c Release -f net10.0` 82 passed, 0 failed, 0 skipped (`.NETCoreApp,Version=v10.0`, `sn.exe` oracle ran); `-f net11.0` 82 passed, 0 failed, 0 skipped. Both `bin/Release/<tfm>/NuGetStrongName.Tool.dll` are version 0.1.0.0 with public key token `43203feb910a45dc`. The host trace selects `Microsoft.NETCore.App 10.0.15` for the net10.0 build and `11.0.0` for net11.0; on each, `--version` prints `0.1.0` (exit 0) and `verify-package` with no input exits 2. Diff review (by the author, not independent): two `TargetFrameworks` lines, six `AsMemory()` call sites and the README build commands; no CLI, report, exit-code or signing change. No local Linux environment exists (only the `docker-desktop` WSL distros), so Linux ran on the user's remote host.
+- Verification (2026-11-30, Linux: the user's remote Ubuntu 22.04.4 x64 host over SSH, kernel 5.15.0-119; SDK 11.0.100 and runtime 10.0.15 installed privately with `dotnet-install.sh` under `/root/nsn-compat`, whose `dotnet --list-runtimes` shows only `Microsoft.NETCore.App` 10.0.15 and 11.0.0; the working tree with this slice's changes was copied as a bundle of tracked files): `dotnet build NuGetStrongName.slnx -c Release` 0 warnings, 0 errors. `dotnet test NuGetStrongName.slnx -c Release -f net10.0 --no-build` 82 total, 81 passed, 0 failed, 1 skipped (`Verifier_matches_sn_exe_on_windows`, Windows-only); `-f net11.0` the same. The host trace selects `Microsoft.NETCore.App 10.0.15` for net10.0 and `11.0.0` for net11.0; on each, `--version` prints `0.1.0` (exit 0) and `verify-package` with no input exits 2. The public key token was checked on the Windows builds only; Linux builds use the same tracked key file.
+- Resume: None.
 - Carry-over: Installation behavior is accepted in slice 3.
 
 ### Slice 2 — Compiled Assembly Compatibility
@@ -71,4 +73,4 @@ Inspected on 2026-11-26, branch `main`:
 
 ## Completion Evidence
 
-Pending. Each slice must record actual checks, review findings, unavailable prerequisites and remaining work in both translations before its status changes to `done`.
+2026-11-30: Slice 1 implemented and verified on Windows and Linux (see Slice 1 Verification); committed with explicit user authorization. Next: slice 2. Each slice must record actual checks, review findings, unavailable prerequisites and remaining work in both translations before its status changes to `done`.

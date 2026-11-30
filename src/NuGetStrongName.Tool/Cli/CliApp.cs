@@ -40,24 +40,24 @@ public static class CliApp
         }
         catch (UsageException ex)
         {
-            await stderr.WriteLineAsync($"error: {ex.Message}", cancellationToken);
+            await stderr.WriteLineAsync($"error: {ex.Message}".AsMemory(), cancellationToken);
             var invalid = new Report
                           {
                               Command = args.Count > 0 ? args[0] : "", Status = "invalid-arguments",
                               ToolVersion = ToolVersion
                           };
             invalid.Errors.Add(ex.Message);
-            await stdout.WriteLineAsync(JsonSerializer.Serialize(invalid, m_jsonOptions), cancellationToken);
+            await stdout.WriteLineAsync(JsonSerializer.Serialize(invalid, m_jsonOptions).AsMemory(), cancellationToken);
             return ExitCodes.InvalidArguments;
         }
 
         switch (options.Kind)
         {
             case CommandKind.Help:
-                await stdout.WriteLineAsync(ArgumentParser.HelpText, cancellationToken);
+                await stdout.WriteLineAsync(ArgumentParser.HelpText.AsMemory(), cancellationToken);
                 return ExitCodes.Success;
             case CommandKind.ToolVersion:
-                await stdout.WriteLineAsync(ToolVersion, cancellationToken);
+                await stdout.WriteLineAsync(ToolVersion.AsMemory(), cancellationToken);
                 return ExitCodes.Success;
         }
 
@@ -120,10 +120,10 @@ public static class CliApp
 
         foreach (string error in report.Errors)
         {
-            await stderr.WriteLineAsync($"error: {error}", cancellationToken);
+            await stderr.WriteLineAsync($"error: {error}".AsMemory(), cancellationToken);
         }
 
-        await stdout.WriteLineAsync(JsonSerializer.Serialize(report, m_jsonOptions), cancellationToken);
+        await stdout.WriteLineAsync(JsonSerializer.Serialize(report, m_jsonOptions).AsMemory(), cancellationToken);
         return exitCode;
     }
 }

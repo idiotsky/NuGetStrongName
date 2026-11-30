@@ -74,11 +74,12 @@ The report contains `status` (`signed`, `already-strong-named`, `verified`, `fai
 ## Build, test and pack
 
 ```sh
-dotnet test NuGetStrongName.slnx -c Release
+dotnet test NuGetStrongName.slnx -c Release -f net10.0
+dotnet test NuGetStrongName.slnx -c Release -f net11.0
 dotnet pack src/NuGetStrongName.Tool/NuGetStrongName.Tool.csproj -c Release -o artifacts
 ```
 
-The tool's own assemblies, tests included, are strong-named with the repository's build key `Key/NuGetStrongName.snk`. That key is never used to sign input packages and is not shipped in the release package. Package versions are pinned in `Directory.Packages.props`. The SDK is pinned in `global.json`.
+The tool's own assemblies, tests included, are strong-named with the repository's build key `Key/NuGetStrongName.snk`. That key is never used to sign input packages and is not shipped in the release package. Package versions are pinned in `Directory.Packages.props`. The SDK is pinned in `global.json`. The tool and tests target `net10.0` and `net11.0`; building needs the pinned .NET 11 SDK, and running each test target needs the matching runtime.
 
 | Dependency                         | Version | License    | Use                                                        |
 |------------------------------------|---------|------------|------------------------------------------------------------|

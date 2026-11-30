@@ -2,7 +2,7 @@
 
 本文是[英文计划](DotNet-Compatibility-Plan.md)的简体中文翻译，英文版本为权威版本；两份文档须同步维护。
 
-Status: pending
+Status: in progress
 Slice tag: `compat`
 Delivery: 每个阶段须通过验收并记录差异审查结果。未经用户明确授权，不提交或发布。已验证的修改可以不经提交交付；只暂存属于本次工作的明确路径。
 
@@ -31,11 +31,11 @@ Delivery: 每个阶段须通过验收并记录差异审查结果。未经用户�
 
 ## 阶段
 
-| # | 结果                                  | Status  | 依赖 |
-|---|---------------------------------------|---------|------|
-| 1 | 工具及测试在 .NET 10 和 11 上构建运行 | pending | 无   |
-| 2 | 真实编译输入通过兼容性矩阵            | pending | 1    |
-| 3 | 工具包通过隔离安装及发布验收          | pending | 1, 2 |
+| # | 结果                                  | Status      | 依赖 |
+|---|---------------------------------------|-------------|------|
+| 1 | 工具及测试在 .NET 10 和 11 上构建运行 | done        | 无   |
+| 2 | 真实编译输入通过兼容性矩阵            | pending     | 1    |
+| 3 | 工具包通过隔离安装及发布验收          | pending     | 1, 2 |
 
 ### Slice 1 — 双运行时目标
 
@@ -44,8 +44,10 @@ Delivery: 每个阶段须通过验收并记录差异审查结果。未经用户�
 - 依赖：无。
 - 验收：Given 固定 SDK 和 .NET 10/11 运行时，When 在 Windows/Linux 分别对每个 TFM 运行 Release 测试，Then 均通过，且 CLI 约定和工具签名标识不变。
 - 验证：`dotnet --info`；`dotnet --list-runtimes`；`dotnet test NuGetStrongName.slnx -c Release -f net10.0`；再以 `-f net11.0` 执行。检查还原兼容性警告及两个工具程序集的公钥令牌，记录操作系统、SDK/运行时版本和结果。
-- 决策：除非不兼容，否则保留依赖版本；不能为通过还原而删除安全版本固定。安装 SDK 是前提，不是运行时可用的证据。
-- 继续：检查当前差异及依赖资产，再新增目标并运行矩阵。缺失环境记为未验证，不能记为通过。
+- 决策：除非不兼容，否则保留依赖版本；不能为通过还原而删除安全版本固定。安装 SDK 是前提，不是运行时可用的证据。2026-11-30：所有版本固定均保留；全部固定包均可为 `net10.0` 还原，无兼容性警告。唯一的 .NET 10 不兼容是 `TextWriter.WriteLineAsync(string, CancellationToken)`，该重载仅存在于 .NET 11；`CliApp` 中六处调用改为传入 `string.AsMemory()`，使用两个版本都有的 `ReadOnlyMemory<char>` 重载，输出和取消行为不变。SDK 固定版本和共享源码不变。
+- 验证（2026-11-30，Windows 11 Enterprise 10.0.26300 x64，SDK 11.0.100，运行时 10.0.15 和 11.0.0）：`dotnet build NuGetStrongName.slnx -c Release` 两个 TFM 均为 0 警告、0 错误。`dotnet test NuGetStrongName.slnx -c Release -f net10.0` 82 通过、0 失败、0 跳过（`.NETCoreApp,Version=v10.0`，`sn.exe` 对照测试已运行）；`-f net11.0` 82 通过、0 失败、0 跳过。两个 `bin/Release/<tfm>/NuGetStrongName.Tool.dll` 版本均为 0.1.0.0，公钥令牌均为 `43203feb910a45dc`。主机跟踪显示 net10.0 构建选用 `Microsoft.NETCore.App 10.0.15`，net11.0 选用 `11.0.0`；两者 `--version` 均输出 `0.1.0`（退出码 0），无输入的 `verify-package` 退出码为 2。差异审查（由作者完成，非独立审查）：两处 `TargetFrameworks`、六处 `AsMemory()` 调用及 README 构建命令；CLI、报告、退出码和签名均无变化。本机无 Linux 环境（只有 `docker-desktop` WSL 发行版），因此 Linux 在用户的远程主机上运行。
+- 验证（2026-11-30，Linux：用户的远程 Ubuntu 22.04.4 x64 主机，经 SSH 访问，内核 5.15.0-119；SDK 11.0.100 和运行时 10.0.15 通过 `dotnet-install.sh` 私有安装在 `/root/nsn-compat`，其 `dotnet --list-runtimes` 只列出 `Microsoft.NETCore.App` 10.0.15 和 11.0.0；含本阶段修改的工作树以受跟踪文件包的形式复制）：`dotnet build NuGetStrongName.slnx -c Release` 0 警告、0 错误。`dotnet test NuGetStrongName.slnx -c Release -f net10.0 --no-build` 共 82 个，81 通过、0 失败、1 跳过（`Verifier_matches_sn_exe_on_windows`，仅限 Windows）；`-f net11.0` 结果相同。主机跟踪显示 net10.0 选用 `Microsoft.NETCore.App 10.0.15`，net11.0 选用 `11.0.0`；两者 `--version` 均输出 `0.1.0`（退出码 0），无输入的 `verify-package` 退出码为 2。公钥令牌只在 Windows 构建上检查；Linux 构建使用同一个受跟踪的密钥文件。
+- 继续：无。
 - 后续：安装行为在阶段 3 验收。
 
 ### Slice 2 — 编译程序集兼容性
@@ -73,4 +75,4 @@ Delivery: 每个阶段须通过验收并记录差异审查结果。未经用户�
 
 ## 完成证据
 
-待实施。每个阶段改为 `done` 前，须在两份文档中记录实际检查、审查结果、缺失前提和剩余工作。
+2026-11-30：阶段 1 已实施并在 Windows 和 Linux 上验证（见阶段 1 验证），经用户明确授权提交。下一步：阶段 2。每个阶段改为 `done` 前，须在两份文档中记录实际检查、审查结果、缺失前提和剩余工作。
