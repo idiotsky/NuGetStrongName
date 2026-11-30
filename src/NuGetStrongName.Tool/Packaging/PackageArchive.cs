@@ -242,7 +242,7 @@ public static class ManifestEditor
         byte[] original = File.ReadAllBytes(path);
         (Encoding encoding, int bomLength) = DetectEncoding(original, doc.Declaration?.Encoding);
         string newLine = encoding.GetString(original, bomLength, original.Length - bomLength)
-                                 .Contains("\r\n", StringComparison.Ordinal)
+            .Contains("\r\n", StringComparison.Ordinal)
             ? "\r\n"
             : "\n";
         var settings = new XmlWriterSettings

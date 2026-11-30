@@ -177,7 +177,8 @@ public static class SigningPlanner
             foreach (IGrouping<string, AssetPlan> sameName in nonSatellite.GroupBy(p => p.Asset.Info!.Name,
                          StringComparer.OrdinalIgnoreCase))
             {
-                if (sameName.Select(p => FinalToken(p) ?? "null").Distinct(StringComparer.OrdinalIgnoreCase).Count() <= 1)
+                if (sameName.Select(p => FinalToken(p) ?? "null").Distinct(StringComparer.OrdinalIgnoreCase).Count()
+                    <= 1)
                 {
                     continue;
                 }
@@ -210,9 +211,10 @@ public static class SigningPlanner
                     }
 
                     plan.Action = AssetAction.Fail;
-                    plan.Issues.Add($"would get public key token {signingKeyToken}, but {granting.Asset.EntryPath} only " +
-                                    $"grants its internals to '{friend.Name}' with public key token {grantedToken}; " +
-                                    $"sign with that key or supply a strong-named build of this assembly");
+                    plan.Issues.Add(
+                        $"would get public key token {signingKeyToken}, but {granting.Asset.EntryPath} only " +
+                        $"grants its internals to '{friend.Name}' with public key token {grantedToken}; " +
+                        $"sign with that key or supply a strong-named build of this assembly");
                 }
             }
         }

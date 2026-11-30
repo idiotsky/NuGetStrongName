@@ -43,10 +43,10 @@ public static class TestKeys
                              Exponent = exponent.SkipWhile(b => b == 0).ToArray(),
                              Modulus = Take(modulusLength),
                              P = Take(primeLength),
-                             Q = Take(primeLength), 
+                             Q = Take(primeLength),
                              DP = Take(primeLength),
                              DQ = Take(primeLength),
-                             InverseQ = Take(primeLength), 
+                             InverseQ = Take(primeLength),
                              D = Take(modulusLength),
                          };
         using var rsa = RSA.Create();

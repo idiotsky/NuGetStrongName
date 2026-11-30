@@ -298,7 +298,7 @@ public sealed class StrongNameVerifierTests
     {
         return new FixtureAssembly
                {
-                   Name = "Enhanced", 
+                   Name = "Enhanced",
                    Key = TestKeys.VendorKey,
                    SignatureKey = TestKeys.EnhancedSignatureKey,
                    TamperCountersignature = tamperCountersignature
