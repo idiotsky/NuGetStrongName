@@ -4,7 +4,8 @@
 
 ## Requirements
 
-- .NET 11 runtime (for running the tool) and .NET 11 SDK (`dotnet tool install` needs the SDK). The tool is framework-dependent: cross-platform does not mean runtime-free.
+- A .NET 10 or .NET 11 SDK (`dotnet tool install` needs the SDK) and the runtime of the same major version. The tool is framework-dependent: cross-platform does not mean runtime-free.
+- One package holds a `net10.0` and a `net11.0` build. The installing SDK picks the newest one it supports: the .NET 10 SDK installs the `net10.0` build, which runs on the .NET 10 runtime; the .NET 11 SDK installs the `net11.0` build, which needs the .NET 11 runtime even when .NET 10 is also present. The tool does not roll forward to a newer major runtime, and .NET 8, 9 and .NET Framework cannot run it.
 
 ## Install a pinned release
 
@@ -59,6 +60,10 @@ nuget-strongname sign-package --package-id IppDotNetSdkForQuickBooksApiV3 --vers
 - Untrusted package input is checked. The tool rejects entry paths with `..`, `.`, empty segments, alternate streams or invalid characters, and entries that differ only in case. Extraction is capped at 100,000 entries and 4 GiB. The `.nuspec`, `.psmdcp` and `.rels` files are read without DTD processing. Source URLs are logged without user info or query strings.
 - Portable and embedded PDBs are rewritten to match. Windows (native) PDBs are kept unchanged, and the report warns that they no longer match.
 
+### Tested input targets
+
+The runtime that runs the tool does not limit the input: either build signs assemblies compiled for older frameworks. Compiler-built packages targeting `net462`, `net472`, `net48`, `netstandard2.0`, `netstandard2.1`, `net8.0`, `net10.0` and `net11.0` are tested on Windows and Linux with both tool builds, including strong-named consumers on each target (Framework consumers run on Windows only). This list is what is tested, not a whitelist: other targets are not rejected, and the mixed-mode, ReadyToRun and PDB limits above still apply.
+
 ## Output
 
 stdout receives exactly one JSON report. Diagnostics go to stderr. The exception is `--help` and `--version`, which print plain text.
@@ -76,10 +81,11 @@ The report contains `status` (`signed`, `already-strong-named`, `verified`, `fai
 ```sh
 dotnet test NuGetStrongName.slnx -c Release -f net10.0
 dotnet test NuGetStrongName.slnx -c Release -f net11.0
+dotnet run tests/Compatibility/run.cs
 dotnet pack src/NuGetStrongName.Tool/NuGetStrongName.Tool.csproj -c Release -o artifacts
 ```
 
-The tool's own assemblies, tests included, are strong-named with the repository's build key `Key/NuGetStrongName.snk`. That key is never used to sign input packages and is not shipped in the release package. Package versions are pinned in `Directory.Packages.props`. The SDK is pinned in `global.json`. The tool and tests target `net10.0` and `net11.0`; building needs the pinned .NET 11 SDK, and running each test target needs the matching runtime.
+The tool's own assemblies, tests included, are strong-named with the repository's build key `Key/NuGetStrongName.snk`. That key is never used to sign input packages and is not shipped in the release package. Package versions are pinned in `Directory.Packages.props`. The SDK is pinned in `global.json`. The tool and tests target `net10.0` and `net11.0`; building needs the pinned .NET 11 SDK, and running each test target needs the matching runtime. `tests/Compatibility/run.cs` builds the compiler-built fixture package, signs and verifies it with both tool builds, and builds and runs the consumers; it also needs the .NET 8 runtime, and on Windows the .NET Framework 4.8 runtime and `sn.exe`.
 
 | Dependency                         | Version | License    | Use                                                        |
 |------------------------------------|---------|------------|------------------------------------------------------------|
@@ -91,7 +97,8 @@ Signature verification uses `System.Reflection.Metadata` and `System.Security.Cr
 
 ## Releasing
 
-1. Set `ToolVersion` in `Directory.Build.props`. Run the tests and the QuickBooksApi acceptance run on Windows and Linux.
-2. Pack: `dotnet pack src/NuGetStrongName.Tool/NuGetStrongName.Tool.csproj -c Release -o artifacts`.
-3. Write the manifest: `(cd artifacts && sha256sum NuGetStrongName.Tool.<version>.nupkg > SHA256SUMS)`.
-4. Tag `v<version>` and publish a GitHub Release with `NuGetStrongName.Tool.<version>.nupkg` and `SHA256SUMS`. Never replace the assets of a published release; publish a new version instead. Do not attach keys, credentials or input packages.
+1. Set `ToolVersion` in `Directory.Build.props`. Run the tests on both target frameworks and the compatibility harness on Windows and Linux.
+2. Pack: `dotnet pack src/NuGetStrongName.Tool/NuGetStrongName.Tool.csproj -c Release -o artifacts`. Check that the package has `tools/net10.0/any` and `tools/net11.0/any` and no `.snk`.
+3. On Windows and Linux, outside the checkout, install that package with `--tool-path` from a local feed twice: with an SDK root that has only the .NET 10 SDK, and with one that has only the .NET 11 SDK. Under each, run `--help`, `--version` and the QuickBooksApi sign and verify acceptance.
+4. Write the manifest: `(cd artifacts && sha256sum NuGetStrongName.Tool.<version>.nupkg > SHA256SUMS)`.
+5. Tag `v<version>` and publish a GitHub Release with `NuGetStrongName.Tool.<version>.nupkg` and `SHA256SUMS`. Never replace the assets of a published release; publish a new version instead. Do not attach keys, credentials or input packages.

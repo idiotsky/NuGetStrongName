@@ -2,7 +2,7 @@
 
 本文是[英文计划](DotNet-Compatibility-Plan.md)的简体中文翻译，英文版本为权威版本；两份文档须同步维护。
 
-Status: in progress
+Status: done
 Slice tag: `compat`
 Delivery: 每个阶段须通过验收并记录差异审查结果。未经用户明确授权，不提交或发布。已验证的修改可以不经提交交付；只暂存属于本次工作的明确路径。
 
@@ -35,7 +35,7 @@ Delivery: 每个阶段须通过验收并记录差异审查结果。未经用户�
 |---|---------------------------------------|-------------|------|
 | 1 | 工具及测试在 .NET 10 和 11 上构建运行 | done        | 无   |
 | 2 | 真实编译输入通过兼容性矩阵            | done        | 1    |
-| 3 | 工具包通过隔离安装及发布验收          | pending     | 1, 2 |
+| 3 | 工具包通过隔离安装及发布验收          | done        | 1, 2 |
 
 ### Slice 1 — 双运行时目标
 
@@ -72,10 +72,13 @@ Delivery: 每个阶段须通过验收并记录差异审查结果。未经用户�
 - 依赖：1、2。
 - 验收：Given Windows/Linux 隔离 SDK/运行时环境，When 用 .NET 10 SDK 且仅有 .NET 10 运行时，或用 .NET 11 SDK 且仅有 .NET 11 运行时安装同一个包，Then 安装、`--help`、`--version`、签名及验证均成功。另检查同时安装两个运行时的环境，记录实际选用的 TFM/运行时。判断隔离时计入 SDK 自带运行时。
 - 验证：以 `dotnet pack src/NuGetStrongName.Tool/NuGetStrongName.Tool.csproj -c Release -o artifacts` 打包；检查 `tools/net10.0/any`、`tools/net11.0/any` 内容及工具配置。在仓库外使用临时 `--tool-path`、本地源和准确打包版本安装，避免 `global.json` 干扰。使用干净容器/虚拟机或隔离 SDK 根目录；仅在双运行时机器上传入 `--framework` 不能证明隔离。通过安装后的命令运行阶段 2 测试包，并在两个系统、两个工具运行时上重复原有 QuickBooks 验收。验证包中没有私钥、工具标识稳定、现有包内容检查通过。
-- 决策：验收不发布版本、标签或包。如果 SDK/包 TFM 选择失败，记录实际行为并明确调整设计，不能静默改成要求跨主版本滚动。
-- 继续：先完成阶段 1/2，准备隔离环境，再记录准确安装及验收命令/结果，审查最终差异。
+- 决策：验收不发布版本、标签或包。如果 SDK/包 TFM 选择失败，记录实际行为并明确调整设计，不能静默改成要求跨主版本滚动。2026-11-30：TFM 选择符合设计，无需调整。隔离使用 Microsoft `dotnet-install` 脚本创建的私有 SDK 根目录（经用户批准），而非容器：本工作站无法运行 Docker，且这样安装的根目录只含自身的 SDK 和运行时。每次运行将 `DOTNET_ROOT` 设为该根目录，设置 `DOTNET_MULTILEVEL_LOOKUP=0`、私有 `NUGET_PACKAGES` 和 `DOTNET_CLI_HOME`，并直接调用该根目录的 `dotnet`；主机跟踪证明实际选用的框架目录。安装后的工具使用测试工具的签名密钥处理阶段 2 测试包，并逐条目与测试工具输出比较；后者的程序集已通过 `sn -vf` 和消费者检查，条目逐字节相同即可沿用这些结果，无需重复。QuickBooksApi 输出同样与消费者验收所用的 Windows 参考清单比较。脚本（`accept.sh`、`entries.cs`）留在 git 忽略的 `artifacts/slice3/`。本仓库中没有消费者技能或说明文件写有旧要求；只修改了 README。
+- 验证（2026-11-30，两个系统）：`dotnet pack src/NuGetStrongName.Tool/NuGetStrongName.Tool.csproj -c Release -o artifacts/slice3/feed` 生成一个 `NuGetStrongName.Tool.0.1.0.nupkg`（SHA-256 `85717a8d…`；同一文件复制到 Linux）。包内有 `tools/net10.0/any` 和 `tools/net11.0/any`，`DotnetToolSettings.xml` 相同（命令 `nuget-strongname`，runner `dotnet`），runtimeconfig 分别要求 `Microsoft.NETCore.App` 10.0.0 和 11.0.0，两个 `NuGetStrongName.Tool.dll` 均为 0.1.0.0、令牌 `43203feb910a45dc`；未打包 `.snk` 或 `.pfx`。每个环境中，`accept.sh` 在仓库外的工作目录用 `dotnet tool install --tool-path <work>/tools NuGetStrongName.Tool --version 0.1.0 --add-source <feed>` 安装，然后检查 `--help`（退出码 0）、`--version`（`0.1.0`）、主机跟踪、`Compat.Fixture.1.2.3.nupkg` 的 `sign-package`（`signed`）和 `verify-package --public-key-token fa4ae87f8f9d4f2b`（`verified`），以及从 nuget.org 下载的 `sign-package --package-id IppDotNetSdkForQuickBooksApiV3 --version 14.7.1.6`（`signed`）和 `verify-package --public-key-token 887f7ba4a4ba02b9`（`verified`）。所有环境均通过；测试包输出的 21 个条目与 Windows 测试工具输出逐字节相同，QuickBooksApi 输出的全部 149 个条目和每个报告字段与参考清单一致（`COMPARE OK`，0 个条目不同）。
+- 验证（2026-11-30，Windows 11 Enterprise 10.0.26300 x64）：仅 SDK 10（根目录含 SDK 10.0.404 和运行时 10.0.15）：安装 `tools/net10.0`，在该根目录的 10.0.15 上运行。仅 SDK 11（SDK 11.0.100、运行时 11.0.0）：`tools/net11.0`，在该根目录的 11.0.0 上运行。两者都有（系统安装：选用 SDK 11.0.100，运行时 2.1 至 11.0.0，含 10.0.15）：`tools/net11.0`，在 11.0.0 上运行。在 HEAD `979bb4b` 上 `dotnet run tests/Compatibility/run.cs`：`COMPAT OK`，196 项检查通过，0 项失败。
+- 验证（2026-11-30，Linux：用户的远程 Ubuntu 22.04.4 x64 主机，经 SSH，内核 5.15.0-119；根目录位于 `/root/nsn-compat-iso`）：仅 SDK 10（SDK 10.0.404、运行时 10.0.15）：`tools/net10.0`，在该根目录的 10.0.15 上运行。仅 SDK 11（SDK 11.0.100、运行时 11.0.0）：`tools/net11.0`，在 11.0.0 上运行。两者都有（`/root/nsn-compat/dotnet`：SDK 11.0.100，运行时 8.0.34、10.0.15、11.0.0）：`tools/net11.0`，在 11.0.0 上运行。三个环境的测试包和 QuickBooksApi 输出与 Windows 参考逐字节一致，因此 Windows 上的 `sn -vf` 和消费者结果同样适用。在 HEAD `979bb4b` 的 `git archive` 上 `dotnet run tests/Compatibility/run.cs`：`COMPAT OK`，155 项检查通过，0 项失败（Framework 消费者仅编译）。未检查：SDK 主版本与所有已安装运行时都不同的环境（例如 .NET 11 SDK 仅配 .NET 10 运行时），约定不要求此项；源代码未改，未重新运行 `dotnet test`。差异审查（由作者完成，非独立审查）：只改 README，即要求和 TFM 选择、已测试输入目标章节、测试工具命令和发布清单；没有源代码、CLI、报告、退出码或签名变更。
+- 继续：无。
 - 后续：未来运行时目标和托管 CI 须另定范围。文档列出测试目标，不暗示其他输入会自动遭到拒绝。
 
 ## 完成证据
 
-2026-11-30：阶段 1 已实施并在 Windows 和 Linux 上验证（见阶段 1 验证），经用户明确授权提交。下一步：阶段 2。同日稍后：阶段 2 已实施并在 Windows 和 Linux 上验证（见阶段 2 验证）；按交付规则未经提交交付。下一步：阶段 3。每个阶段改为 `done` 前，须在两份文档中记录实际检查、审查结果、缺失前提和剩余工作。
+2026-11-30：阶段 1 已实施并在 Windows 和 Linux 上验证（见阶段 1 验证），经用户明确授权提交。下一步：阶段 2。同日稍后：阶段 2 已实施并在 Windows 和 Linux 上验证（见阶段 2 验证）；按交付规则未经提交交付。下一步：阶段 3。同日稍后：阶段 3 已在 Windows 和 Linux 上验证（见阶段 3 验证），并更新 README；按交付规则未经提交交付。所有阶段均已完成。每个阶段改为 `done` 前，须在两份文档中记录实际检查、审查结果、缺失前提和剩余工作。
