@@ -124,7 +124,10 @@ That key is never used to sign input packages and is not shipped in the release 
 | System.Security.Cryptography.Pkcs  | 10.0.14 | MIT        | Transitive pin over a vulnerable 8.0.1                     |
 
 Signature verification uses `System.Reflection.Metadata` and `System.Security.Cryptography` (ECMA-335 II.6.2.1.3
-hashing). On Windows the tests check it against `sn.exe`.
+hashing). The hash algorithm is the one declared by the key that signed the file: SHA-1, SHA-256, SHA-384 or SHA-512.
+Enhanced strong names are supported: when `[AssemblySignatureKey]` is present, the file is checked against that
+signature key, and its countersignature against the identity key in the assembly's metadata. On Windows the tests
+check it against `sn.exe`.
 
 ## Releasing
 

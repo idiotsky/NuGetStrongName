@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Reflection.PortableExecutable;
+using System.Security.Cryptography;
 using JIT.NuGetStrongName.Signing;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
@@ -41,6 +42,22 @@ public sealed class FixtureAssembly
     ///     certificate table at it. Only its presence matters to the tool; the content is never validated.
     /// </summary>
     public bool Authenticode { get; init; }
+
+    /// <summary>
+    ///     Enhanced strong naming: <see cref="Key" /> stays the identity key in metadata (SHA-1), while the file is
+    ///     signed with this key using SHA-256, declared in its public key, so a verifier that hashes with the identity
+    ///     key's algorithm fails. An AssemblySignatureKeyAttribute carries this key's public key countersigned by
+    ///     <see cref="Key" />. The key must have the same size as <see cref="Key" />.
+    /// </summary>
+    public byte[]? SignatureKey { get; init; }
+
+    /// <summary>
+    ///     With <see cref="SignatureKey" />, corrupts the countersignature in AssemblySignatureKeyAttribute.
+    /// </summary>
+    public bool TamperCountersignature { get; init; }
+
+    /// <summary>Signs with <see cref="Key" /> using SHA-256, declared as the hash algorithm of its public key.</summary>
+    public bool Sha256 { get; init; }
 
     public byte[] Build()
     {
@@ -128,10 +145,13 @@ public sealed class FixtureAssembly
 
             if (Key is not null)
             {
-                byte[] publicKey = StrongNameKey.FromBlob(Key).PublicKey;
-                assembly.Name.PublicKey = publicKey;
+                assembly.Name.PublicKey = Sha256 ? Sha256PublicKey(Key) : StrongNameKey.FromBlob(Key).PublicKey;
                 assembly.Name.HasPublicKey = true;
-                if (!PublicSignOnly)
+                if (SignatureKey is not null)
+                {
+                    AddSignatureKeyAttribute(module, corlib);
+                }
+                else if (!PublicSignOnly && !Sha256)
                 {
                     parameters.StrongNameKeyBlob = Key;
                 }
@@ -152,6 +172,11 @@ public sealed class FixtureAssembly
                 }
 
                 image[corHeader + 16] &= 0xFE;
+            }
+
+            if (SignatureKey is not null || Sha256)
+            {
+                SignWithSha256(image, SignatureKey ?? Key!);
             }
 
             if (Authenticode)
@@ -193,6 +218,61 @@ public sealed class FixtureAssembly
         BinaryPrimitives.WriteInt32LittleEndian(result.AsSpan(directoryOffset), start);
         BinaryPrimitives.WriteInt32LittleEndian(result.AsSpan(directoryOffset + 4), result.Length - start);
         return result;
+    }
+
+    /// <summary>
+    ///     A key's public key blob declaring SHA-256 as its hash algorithm (as "sn -p key.snk pub.snk sha256").
+    /// </summary>
+    private static byte[] Sha256PublicKey(byte[] key)
+    {
+        byte[] publicKey = StrongNameKey.FromBlob(key).PublicKey;
+        BinaryPrimitives.WriteUInt32LittleEndian(publicKey.AsSpan(4), 0x800c); // CALG_SHA_256
+        return publicKey;
+    }
+
+    /// <summary>
+    ///     Adds [AssemblySignatureKey(signature public key, countersignature)], where the countersignature is the
+    ///     identity key's signature over the signature public key, hashed with the identity key's algorithm (SHA-1).
+    /// </summary>
+    private void AddSignatureKeyAttribute(ModuleDefinition module, IMetadataScope corlib)
+    {
+        byte[] signaturePublicKey = Sha256PublicKey(SignatureKey!);
+        byte[] countersignature = TestKeys.SignHash(Key!, SHA1.HashData(signaturePublicKey), HashAlgorithmName.SHA1);
+        if (TamperCountersignature)
+        {
+            countersignature[0] ^= 0xFF;
+        }
+
+        var attrType = new TypeReference("System.Reflection", "AssemblySignatureKeyAttribute", module, corlib);
+        var ctor = new MethodReference(".ctor", module.TypeSystem.Void, attrType) { HasThis = true };
+        ctor.Parameters.Add(new ParameterDefinition(module.TypeSystem.String));
+        ctor.Parameters.Add(new ParameterDefinition(module.TypeSystem.String));
+        var attribute = new CustomAttribute(ctor);
+        attribute.ConstructorArguments.Add(new CustomAttributeArgument(module.TypeSystem.String,
+            Convert.ToHexStringLower(signaturePublicKey)));
+        attribute.ConstructorArguments.Add(new CustomAttributeArgument(module.TypeSystem.String,
+            Convert.ToHexStringLower(countersignature)));
+        module.Assembly.CustomAttributes.Add(attribute);
+    }
+
+    /// <summary>
+    ///     Sets COMIMAGE_FLAGS_STRONGNAMESIGNED and fills the reserved signature slot with a SHA-256 signature.
+    /// </summary>
+    private static void SignWithSha256(byte[] image, byte[] key)
+    {
+        int corHeader;
+        int signatureOffset;
+        using (var pe = new PEReader(new MemoryStream(image)))
+        {
+            corHeader = pe.PEHeaders.CorHeaderStartOffset;
+            pe.PEHeaders.TryGetDirectoryOffset(pe.PEHeaders.CorHeader!.StrongNameSignatureDirectory,
+                out signatureOffset);
+        }
+
+        image[corHeader + 16] |= 0x08;
+        byte[] hash = StrongNameIdentity.ComputeSigningHash(image, HashAlgorithmName.SHA256)!;
+        byte[] signature = TestKeys.SignHash(key, hash, HashAlgorithmName.SHA256);
+        signature.CopyTo(image, signatureOffset);
     }
 
     private static void AddAttribute(ModuleDefinition module, IMetadataScope scope, string ns, string type,

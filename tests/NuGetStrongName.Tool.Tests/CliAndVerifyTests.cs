@@ -240,6 +240,22 @@ public sealed class StrongNameVerifierTests
     }
 
     [Test]
+    public void Verifier_follows_the_hash_algorithm_of_the_key_that_signed_the_file()
+    {
+        byte[] enhanced = EnhancedAssembly().Build();
+        var tampered = (byte[])enhanced.Clone();
+        tampered[^20] ^= 0xFF;
+
+        Assert.That(AssemblyInspectorFor(enhanced), Is.EqualTo(SignatureState.Valid),
+            "enhanced: SHA-256 signature key from [AssemblySignatureKey], countersigned by the identity key");
+        Assert.That(AssemblyInspectorFor(tampered), Is.EqualTo(SignatureState.Invalid));
+        Assert.That(AssemblyInspectorFor(EnhancedAssembly(true).Build()),
+            Is.EqualTo(SignatureState.Invalid), "a signature key the identity key does not vouch for");
+        Assert.That(AssemblyInspectorFor(Sha256Assembly()), Is.EqualTo(SignatureState.Valid),
+            "one key declaring SHA-256");
+    }
+
+    [Test]
     public void Verifier_matches_sn_exe_on_windows()
     {
         string? sn = Directory.Exists(@"C:\Program Files (x86)\Microsoft SDKs\Windows")
@@ -260,14 +276,38 @@ public sealed class StrongNameVerifierTests
             tampered[^20] ^= 0xFF;
             File.WriteAllBytes(Path.Combine(dir, "good.dll"), signed);
             File.WriteAllBytes(Path.Combine(dir, "bad.dll"), tampered);
+            File.WriteAllBytes(Path.Combine(dir, "enhanced.dll"), EnhancedAssembly().Build());
+            File.WriteAllBytes(Path.Combine(dir, "enhanced-bad-countersignature.dll"), EnhancedAssembly(true).Build());
+            File.WriteAllBytes(Path.Combine(dir, "sha256.dll"), Sha256Assembly());
 
             Assert.That(RunSn(sn, Path.Combine(dir, "good.dll")), Is.EqualTo(0));
             Assert.That(RunSn(sn, Path.Combine(dir, "bad.dll")), Is.Not.EqualTo(0));
+            Assert.That(RunSn(sn, Path.Combine(dir, "enhanced.dll")), Is.EqualTo(0), "enhanced strong name");
+            Assert.That(RunSn(sn, Path.Combine(dir, "enhanced-bad-countersignature.dll")), Is.Not.EqualTo(0),
+                "enhanced strong name with a broken countersignature");
+            Assert.That(RunSn(sn, Path.Combine(dir, "sha256.dll")), Is.EqualTo(0), "SHA-256 strong name");
         }
         finally
         {
             Directory.Delete(dir, true);
         }
+    }
+
+    /// <summary>Vendor identity key in metadata, file signed with a separate SHA-256 signature key.</summary>
+    private static FixtureAssembly EnhancedAssembly(bool tamperCountersignature = false)
+    {
+        return new FixtureAssembly
+               {
+                   Name = "Enhanced", 
+                   Key = TestKeys.VendorKey,
+                   SignatureKey = TestKeys.EnhancedSignatureKey,
+                   TamperCountersignature = tamperCountersignature
+               };
+    }
+
+    private static byte[] Sha256Assembly()
+    {
+        return new FixtureAssembly { Name = "Sha256", Key = TestKeys.VendorKey, Sha256 = true }.Build();
     }
 
     private static int RunSn(string sn, string file)

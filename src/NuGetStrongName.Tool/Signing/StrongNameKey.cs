@@ -93,8 +93,8 @@ public sealed class StrongNameKey
 
     private static RSAParameters ToPrivateParameters(byte[] blob, int bitLength, uint exponent)
     {
-        int byteLen = bitLength / 8;
-        int halfLen = bitLength / 16;
+        int modulusLength = bitLength / 8;
+        int primeLength = bitLength / 16;
         var offset = 20;
 
         byte[] Take(int length)
@@ -115,13 +115,13 @@ public sealed class StrongNameKey
         return new RSAParameters
                {
                    Exponent = exponentBytes.TrimStart((byte)0).ToArray(),
-                   Modulus = Take(byteLen),
-                   P = Take(halfLen),
-                   Q = Take(halfLen),
-                   DP = Take(halfLen),
-                   DQ = Take(halfLen),
-                   InverseQ = Take(halfLen),
-                   D = Take(byteLen),
+                   Modulus = Take(modulusLength),
+                   P = Take(primeLength),
+                   Q = Take(primeLength),
+                   DP = Take(primeLength),
+                   DQ = Take(primeLength),
+                   InverseQ = Take(primeLength),
+                   D = Take(modulusLength),
                };
     }
 }

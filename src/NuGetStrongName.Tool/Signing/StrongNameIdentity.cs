@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Security.Cryptography;
+using JIT.NuGetStrongName.Inspection;
 
 namespace JIT.NuGetStrongName.Signing;
 
@@ -59,7 +60,20 @@ public static class StrongNameIdentity
             return SignatureState.Invalid;
         }
 
-        if (!TryReadPublicKey(publicKey, out RSAParameters parameters, out HashAlgorithmName hashAlgorithm))
+        // Enhanced strong naming: the file is signed with the key in [AssemblySignatureKey], hashed with that key's
+        // algorithm, and the identity key vouches for it with a countersignature. Without the attribute, the identity
+        // key signs the file itself.
+        byte[] signingPublicKey = publicKey;
+        foreach (CustomAttribute attribute in AssemblyInspector.AssemblyAttributes(metadata, "System.Reflection",
+                     "AssemblySignatureKeyAttribute").Take(1))
+        {
+            if (!TryReadSignatureKey(metadata, attribute, publicKey, out signingPublicKey))
+            {
+                return SignatureState.Invalid;
+            }
+        }
+
+        if (!TryReadPublicKey(signingPublicKey, out RSAParameters parameters, out HashAlgorithmName hashAlgorithm))
         {
             return SignatureState.Invalid;
         }
@@ -75,32 +89,83 @@ public static class StrongNameIdentity
             return SignatureState.Invalid;
         }
 
-        byte[] signature = image.AsSpan(signatureOffset, signatureDirectory.Size).ToArray();
-        Array.Reverse(signature);
-
         byte[]? hash = ComputeSigningHash(peReader, image.AsSpan(), signatureOffset, signatureDirectory.Size,
             hashAlgorithm);
-        if (hash is null)
+        return hash is not null && VerifyCapiSignature(parameters, hash,
+            image.AsSpan(signatureOffset, signatureDirectory.Size), hashAlgorithm)
+            ? SignatureState.Valid
+            : SignatureState.Invalid;
+    }
+
+    /// <summary>
+    ///     Reads [AssemblySignatureKey(publicKey, countersignature)] (both hex) and checks the countersignature: the
+    ///     identity key's signature over the signature public key blob, hashed with the identity key's algorithm.
+    /// </summary>
+    private static bool TryReadSignatureKey(MetadataReader metadata, CustomAttribute attribute,
+        byte[] identityPublicKey, out byte[] signaturePublicKey)
+    {
+        signaturePublicKey = [];
+        BlobReader blob = metadata.GetBlobReader(attribute.Value);
+        if (blob.Length < 2 || blob.ReadUInt16() != 1)
         {
-            return SignatureState.Invalid;
+            return false;
         }
 
+        byte[] countersignature;
+        try
+        {
+            signaturePublicKey = Convert.FromHexString(blob.ReadSerializedString() ?? "");
+            countersignature = Convert.FromHexString(blob.ReadSerializedString() ?? "");
+        }
+        catch (Exception ex) when (ex is FormatException or BadImageFormatException)
+        {
+            return false;
+        }
+
+        if (signaturePublicKey.Length == 0 || countersignature.Length == 0 ||
+            !TryReadPublicKey(identityPublicKey, out RSAParameters identityParameters,
+                out HashAlgorithmName identityHashAlgorithm))
+        {
+            return false;
+        }
+
+        return VerifyCapiSignature(identityParameters,
+            CryptographicOperations.HashData(identityHashAlgorithm, signaturePublicKey), countersignature,
+            identityHashAlgorithm);
+    }
+
+    /// <summary>Verifies a PKCS#1 signature stored in CAPI (little-endian) byte order.</summary>
+    private static bool VerifyCapiSignature(RSAParameters rsaPublicKey, byte[] hash, ReadOnlySpan<byte> capiSignature,
+        HashAlgorithmName algorithm)
+    {
+        byte[] signature = capiSignature.ToArray();
+        Array.Reverse(signature);
         try
         {
             using var rsa = RSA.Create();
-            rsa.ImportParameters(parameters);
-            return rsa.VerifyHash(hash, signature, hashAlgorithm, RSASignaturePadding.Pkcs1)
-                ? SignatureState.Valid
-                : SignatureState.Invalid;
+            rsa.ImportParameters(rsaPublicKey);
+            return rsa.VerifyHash(hash, signature, algorithm, RSASignaturePadding.Pkcs1);
         }
         catch (CryptographicException)
         {
-            return SignatureState.Invalid;
+            return false;
         }
     }
 
+    /// <summary>Hash of the strong-name signed region of a whole image (ECMA-335 II.6.2.1.3).</summary>
+    /// <returns>null when the image has no signature slot or is truncated.</returns>
+    public static byte[]? ComputeSigningHash(byte[] image, HashAlgorithmName algorithm)
+    {
+        using var peReader = new PEReader(new MemoryStream(image));
+        DirectoryEntry signatureDirectory = peReader.PEHeaders.CorHeader!.StrongNameSignatureDirectory;
+        return signatureDirectory.Size > 0 &&
+               peReader.PEHeaders.TryGetDirectoryOffset(signatureDirectory, out int signatureOffset)
+            ? ComputeSigningHash(peReader, image, signatureOffset, signatureDirectory.Size, algorithm)
+            : null;
+    }
+
     /// <returns>null when the image is truncated (a section or the headers extend past the end of the file).</returns>
-    private static byte[]? ComputeSigningHash(PEReader peReader, ReadOnlySpan<byte> image, int signatureOffset, 
+    private static byte[]? ComputeSigningHash(PEReader peReader, ReadOnlySpan<byte> image, int signatureOffset,
         int signatureSize, HashAlgorithmName algorithm)
     {
         PEHeaders headers = peReader.PEHeaders;

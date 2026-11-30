@@ -377,6 +377,32 @@ public sealed class ReviewRegressionTests : CliTestBase
             Is.EqualTo(vendor), "a preserved assembly keeps its bytes, Authenticode included");
     }
 
+    [Test]
+    public async Task Enhanced_strong_named_vendor_assembly_is_preserved_and_verified()
+    {
+        byte[] vendor = new FixtureAssembly
+                        {
+                            Name = "Vendor.Enhanced",
+                            Key = TestKeys.VendorKey,
+                            SignatureKey = TestKeys.EnhancedSignatureKey
+                        }.Build();
+        string input = new FixturePackage { Id = "Enhanced.Kept", Version = "1.0.0" }
+            .Add("lib/net48/Vendor.Enhanced.dll", vendor)
+            .Add("lib/net48", new FixtureAssembly { Name = "App", References = ["Vendor.Enhanced"] })
+            .Write(Work);
+
+        CliResult sign = await SignAsync(input);
+        Assert.That(sign.ExitCode, Is.EqualTo(0), sign.ToString());
+        string output = sign.Json.GetProperty("outputPath").GetString()!;
+        Assert.That(ReadEntries(output)["lib/net48/Vendor.Enhanced.dll"], Is.EqualTo(vendor),
+            "a valid enhanced strong name is preserved, not re-signed");
+        Assert.That(sign.StdOut, Does.Contain($"Vendor.Enhanced, Version=1.2.3.4 -> {TokenOf(TestKeys.VendorKey)}"),
+            "references follow the identity key's token");
+
+        CliResult verify = await RunAsync("verify-package", "--input", output);
+        Assert.That(verify.ExitCode, Is.EqualTo(0), verify.ToString());
+    }
+
     [TestCase("https://user:secret@feed.example/v3/index.json?code=token", "https://feed.example/v3/index.json")]
     [TestCase("https://api.nuget.org/v3/index.json", "https://api.nuget.org/v3/index.json")]
     public void Source_urls_are_redacted_before_logging(string source, string expected)

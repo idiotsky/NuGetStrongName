@@ -39,6 +39,8 @@ public sealed record AssemblyInfo(
 
 public static class AssemblyInspector
 {
+    private const string CompilerServicesNamespace = "System.Runtime.CompilerServices";
+
     /// <summary>
     ///     Returns null when the file is not a managed assembly (not a PE, native image, netmodule).
     ///     Throws <see cref="InvalidDataException" /> for a PE with a CLI header whose metadata is corrupt.
@@ -115,13 +117,14 @@ public static class AssemblyInspector
 
     private static bool HasReferenceAssemblyAttribute(MetadataReader md)
     {
-        return AssemblyAttributes(md, "ReferenceAssemblyAttribute").Any();
+        return AssemblyAttributes(md, CompilerServicesNamespace, "ReferenceAssemblyAttribute").Any();
     }
 
     private static List<FriendAssembly> ReadInternalsVisibleTo(MetadataReader md)
     {
         var friends = new List<FriendAssembly>();
-        foreach (CustomAttribute attribute in AssemblyAttributes(md, "InternalsVisibleToAttribute"))
+        foreach (CustomAttribute attribute in AssemblyAttributes(md, CompilerServicesNamespace,
+                     "InternalsVisibleToAttribute"))
         {
             BlobReader blob = md.GetBlobReader(attribute.Value);
             if (blob.Length < 2 || blob.ReadUInt16() != 1)
@@ -138,8 +141,8 @@ public static class AssemblyInspector
         return friends;
     }
 
-    /// <summary>Assembly-level attributes of the given System.Runtime.CompilerServices type.</summary>
-    private static IEnumerable<CustomAttribute> AssemblyAttributes(MetadataReader md, string typeName)
+    /// <summary>Assembly-level attributes of the given type, matched by namespace and name.</summary>
+    internal static IEnumerable<CustomAttribute> AssemblyAttributes(MetadataReader md, string ns, string typeName)
     {
         foreach (CustomAttributeHandle handle in md.GetAssemblyDefinition().GetCustomAttributes())
         {
@@ -153,8 +156,7 @@ public static class AssemblyInspector
             if (parent.Kind == HandleKind.TypeReference)
             {
                 TypeReference type = md.GetTypeReference((TypeReferenceHandle)parent);
-                if (md.StringComparer.Equals(type.Name, typeName)
-                    && md.StringComparer.Equals(type.Namespace, "System.Runtime.CompilerServices"))
+                if (md.StringComparer.Equals(type.Name, typeName) && md.StringComparer.Equals(type.Namespace, ns))
                 {
                     yield return attribute;
                 }

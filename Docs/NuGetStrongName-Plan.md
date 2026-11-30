@@ -218,8 +218,6 @@ Carry-over:
 - GitHub Release `v0.1.0` (`NuGetStrongName.Tool.0.1.0.nupkg` + `SHA256SUMS`) only after dual-platform acceptance and
   explicit authorization. The README install URL keeps an `<owner>` placeholder until the repository remote exists.
 - Consumers should name any other custom packages whose asset types need coverage.
-- Low-severity review items deferred:
-    - L1: verify enhanced (SHA-256 signature-key) strong names against the CLR's hash-algorithm precedence.
 
 ## Verification and Handoff Record
 
@@ -299,3 +297,19 @@ key fails early naming the grantor and its token; the vendor key signs the frien
 preserved friend by its own key, a signed friend by ours (replacing a stale key) and leaves an outside friend alone;
 `FriendAssembly.Parse` cases. Disabling the preserved-grantor check fails 1 test; writing the signing key for preserved
 friends fails 1. Windows `dotnet test` 80/80; Linux not run (platform-independent logic). README documents both rules.
+
+2026-11-27: Implemented L1. `StrongNameIdentity.Verify` now honours enhanced strong naming: when the assembly carries
+`[AssemblySignatureKey(publicKey, countersignature)]`, the file signature is checked against that signature key with
+the hash algorithm it declares, and the countersignature (the identity key's signature over the signature public key
+blob, hashed with the identity key's algorithm, CAPI byte order) against the identity key in metadata; a malformed
+attribute or a countersignature that does not verify makes the assembly `Invalid`. Without the attribute the identity
+key's declared algorithm is used as before. Previously a valid enhanced strong name read as `Invalid`, so
+`sign-package` stopped with "already carries public key token ..." and `verify-package` failed. New fixture options:
+`FixtureAssembly.SignatureKey` (enhanced: vendor identity key, separate SHA-256 signature key, optional
+`TamperCountersignature`) and `Sha256` (one key declaring SHA-256); `TestKeys.SignHash` signs in CAPI order and
+`StrongNameIdentity.ComputeSigningHash(byte[], HashAlgorithmName)` exposes the signed-region hash. The `sn.exe` oracle
+accepts the enhanced and SHA-256 fixtures and rejects the broken countersignature, and the verifier agrees. A CLI
+test preserves an enhanced vendor assembly byte-for-byte, rewrites a reference to its identity token and passes
+`verify-package`. Mutation checks: ignoring the attribute fails 2 tests, skipping the countersignature check fails 1,
+and forcing SHA-1 fails 2. Windows `dotnet test` 82/82 (`sn.exe` oracle ran); Linux not run (the logic is
+platform-independent, but the oracle is Windows-only). This closes the deferred review items.

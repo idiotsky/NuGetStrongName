@@ -169,8 +169,6 @@ Carry-over:
 - 只有在双平台验收通过并获得明确授权后，才发布 GitHub Release `v0.1.0`（`NuGetStrongName.Tool.0.1.0.nupkg` + `SHA256SUMS`
   ）。README 中的安装 URL 暂留 `<owner>` 占位符，待仓库 remote 建立后填写。
 - 消费方需要指出还有哪些自制包的资产类型需要覆盖。
-- 延后处理的低严重度评审项：
-    - L1：按 CLR 的哈希算法优先级，验证增强型强命名（SHA-256 签名密钥）。
 
 ## 验证与交接记录
 
@@ -231,3 +229,13 @@ Windows 上 `dotnet test` 71/71 通过；未在 Linux 上运行（逻辑与平�
 已经写明该密钥的条目以及包外的友元保持不变。测试：使用我们的密钥时提前失败，并指出授予方及其令牌；使用厂商密钥时友元被签名；被改写的程序集用已保留友元自己的密钥、
 用我们的密钥（替换过时的密钥）分别指名两个友元，包外友元保持不变；另有 `FriendAssembly.Parse` 的若干用例。关闭对已保留授予方的检查会使 1 个测试失败；
 对已保留友元也写入签名密钥会使 1 个测试失败。Windows 上 `dotnet test` 80/80 通过；未在 Linux 上运行（逻辑与平台无关）。README 已说明这两条规则。
+
+2026-11-27：实现了 L1。`StrongNameIdentity.Verify` 现在支持增强型强命名：程序集带有 `[AssemblySignatureKey(publicKey, countersignature)]`
+时，用该签名密钥及其声明的哈希算法校验文件签名，再用元数据中的身份密钥校验副署签名（身份密钥对签名公钥 blob 的签名，使用身份密钥的哈希算法，CAPI 字节序）；
+特性格式错误或副署签名校验失败时，程序集为 `Invalid`。没有该特性时，仍按身份密钥声明的算法校验。此前有效的增强型强命名会被判为 `Invalid`，
+导致 `sign-package` 以 "already carries public key token ..." 结束，`verify-package` 也会失败。新增夹具选项：`FixtureAssembly.SignatureKey`
+（增强型：厂商身份密钥加独立的 SHA-256 签名密钥，可选 `TamperCountersignature`）和 `Sha256`（单个密钥声明 SHA-256）；`TestKeys.SignHash`
+按 CAPI 字节序签名，`StrongNameIdentity.ComputeSigningHash(byte[], HashAlgorithmName)` 公开签名区域的哈希。`sn.exe` 对照测试接受增强型和
+SHA-256 夹具、拒绝副署签名损坏的夹具，验证器结论一致。CLI 测试中，增强型厂商程序集被逐字节保留，对它的引用改写为身份密钥令牌，并通过 `verify-package`。
+变异检查：忽略该特性会使 2 个测试失败，跳过副署签名校验会使 1 个测试失败，强制使用 SHA-1 会使 2 个测试失败。Windows 上 `dotnet test` 82/82 通过
+（`sn.exe` 对照测试实际执行）；未在 Linux 上运行（逻辑与平台无关，但对照测试仅限 Windows）。延后的评审项至此全部完成。
