@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Harness mode: run.cs passes -p:ConsumerTfm, -p:FixtureLibDir and -p:ConsumerKeyFile; the strong-named consumer compiles
+    against a signed package's lib/<tfm>/ with CS8002 as an error.
+    IDE mode (no ConsumerTfm, e.g. from Compatibility.slnx): an unsigned net10.0 build against the fixture projects, for
+    editing only. It verifies nothing; running it without arguments fails by design.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Compat.Consumer</RootNamespace>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(ConsumerTfm)' == ''">
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(ConsumerTfm)' != ''">
+    <TargetFramework>$(ConsumerTfm)</TargetFramework>
+    <SignAssembly>true</SignAssembly>
+    <AssemblyOriginatorKeyFile>$(ConsumerKeyFile)</AssemblyOriginatorKeyFile>
+    <WarningsAsErrors>$(WarningsAsErrors);CS8002</WarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(ConsumerTfm)' == ''">
+    <ProjectReference Include="../Fixture/Compat.Api/Compat.Api.csproj" />
+    <ProjectReference Include="../Fixture/Compat.Core/Compat.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(ConsumerTfm)' != ''">
+    <Reference Include="Compat.Api" HintPath="$(FixtureLibDir)Compat.Api.dll" />
+    <Reference Include="Compat.Core" HintPath="$(FixtureLibDir)Compat.Core.dll" />
+  </ItemGroup>
+</Project>

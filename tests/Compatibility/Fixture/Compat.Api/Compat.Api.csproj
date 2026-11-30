@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net462;net472;net48;netstandard2.0;netstandard2.1;net8.0;net10.0;net11.0</TargetFrameworks>
+    <Version>1.2.3</Version>
+    <PackageId>Compat.Fixture</PackageId>
+    <Authors>NuGetStrongName tests</Authors>
+    <Description>Unsigned compiler-built fixture for NuGetStrongName compatibility checks.</Description>
+    <TargetsForTfmSpecificBuildOutput>$(TargetsForTfmSpecificBuildOutput);PackCompatCore</TargetsForTfmSpecificBuildOutput>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Compat.Core/Compat.Core.csproj" PrivateAssets="all" />
+    <None Include="fixture-notes.txt" Pack="true" PackagePath="docs/" />
+  </ItemGroup>
+  <!-- Ships Compat.Core.dll beside Compat.Api.dll so the package holds an internal cross-assembly reference. -->
+  <Target Name="PackCompatCore">
+    <ItemGroup>
+      <BuildOutputInPackage Include="$(OutputPath)Compat.Core.dll" />
+    </ItemGroup>
+  </Target>
+</Project>

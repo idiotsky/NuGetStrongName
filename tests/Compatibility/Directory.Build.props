@@ -1,0 +1,9 @@
+<Project>
+  <!-- Isolates the compatibility fixture from the repository build: no tool signing key, no central package pins. -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/Fixture/">
+    <Project Path="Fixture/Compat.Core/Compat.Core.csproj" />
+    <Project Path="Fixture/Compat.Api/Compat.Api.csproj" />
+  </Folder>
+  <Folder Name="/Solution Items/">
+    <File Path="run.cs" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+  </Folder>
+  <Project Path="Consumer/Consumer.csproj" />
+</Solution>

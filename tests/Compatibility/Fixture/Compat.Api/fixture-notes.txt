@@ -1,0 +1,1 @@
+Unrelated package content; the signed package must keep it byte-for-byte.
