@@ -29,7 +29,7 @@ public static class AssemblyRewriter
             warnings.Add("native (Windows) PDB kept unchanged; it no longer matches the rewritten assembly");
         }
 
-        using var resolver = new DefaultAssemblyResolver();
+        using var resolver = new ExternalEnumStubResolver();
         foreach (string dir in searchDirectories.Distinct(StringComparer.OrdinalIgnoreCase))
         {
             resolver.AddSearchDirectory(dir);
@@ -51,6 +51,7 @@ public static class AssemblyRewriter
 
         using AssemblyDefinition assembly = AssemblyDefinition.ReadAssembly(path, readerParameters);
         ModuleDefinition module = assembly.MainModule;
+        resolver.CollectEnumConstantTypes(module);
 
         // Type arguments in custom attributes are stored as assembly-qualified strings. Cecil maps them onto
         // the module's assembly references, so decoding every attribute up front makes them re-serialize with
@@ -102,8 +103,12 @@ public static class AssemblyRewriter
         return new RewriteResult(rewritten, warnings);
     }
 
-    /// <summary>Rewrites each listed InternalsVisibleTo entry to "Name, PublicKey=hex"; other entries are unchanged.</summary>
-    /// <param name="assembly">The assembly being rewritten, whose assembly-level attributes are edited in place.</param>
+    /// <summary>
+    ///     Rewrites each listed InternalsVisibleTo entry to "Name, PublicKey=hex"; other entries are unchanged.
+    /// </summary>
+    /// <param name="assembly">
+    ///     The assembly being rewritten, whose assembly-level attributes are edited in place.
+    /// </param>
     /// <param name="key">The signing key, whose public key is written for friends mapped to null.</param>
     /// <param name="friendKeys">Friend name → full public key (hex) to write, null meaning the signing key.</param>
     private static void RewriteInternalsVisibleTo(AssemblyDefinition assembly, StrongNameKey key,
@@ -197,6 +202,151 @@ public static class AssemblyRewriter
         if (unreadable > 0)
         {
             warnings.Add($"{unreadable} custom attribute(s) could not be decoded and were kept byte-for-byte");
+        }
+    }
+
+    /// <summary>
+    ///     Writing a constant whose type is an enum makes Cecil resolve that enum for its underlying type. When the
+    ///     enum lives outside the package (a dependency's LogEventLevel as a parameter default), this resolver falls
+    ///     back to an in-memory stub assembly declaring just those enums, each with the type of the stored constant as
+    ///     its underlying type, so the constant is written back unchanged. Stubs are never written.
+    /// </summary>
+    private sealed class ExternalEnumStubResolver : DefaultAssemblyResolver
+    {
+        // Assembly name → enum type reference (by full name) → CLR type of its stored constants.
+        private readonly Dictionary<string, Dictionary<string, (TypeReference Type, Type UnderlyingType)>>
+            m_enumTypesByAssembly = new(StringComparer.Ordinal);
+
+        public void CollectEnumConstantTypes(ModuleDefinition module)
+        {
+            foreach (TypeDefinition type in module.GetTypes())
+            {
+                foreach (FieldDefinition field in type.Fields.Where(f => f.HasConstant))
+                {
+                    Collect(field.FieldType, field.Constant);
+                }
+
+                foreach (PropertyDefinition property in type.Properties.Where(p => p.HasConstant))
+                {
+                    Collect(property.PropertyType, property.Constant);
+                }
+
+                foreach (ParameterDefinition parameter in type.Methods.SelectMany(m => m.Parameters)
+                             .Where(p => p.HasConstant))
+                {
+                    Collect(parameter.ParameterType, parameter.Constant);
+                }
+            }
+        }
+
+        private void Collect(TypeReference type, object? constant)
+        {
+            // Unwrapped as Cecil does when it picks a constant's element type.
+            while (true)
+            {
+                if (type is OptionalModifierType or RequiredModifierType or ByReferenceType)
+                {
+                    type = ((TypeSpecification)type).ElementType;
+                }
+                else if (type is GenericInstanceType { ElementType.FullName: "System.Nullable`1" } nullable)
+                {
+                    type = nullable.GenericArguments[0];
+                }
+                else
+                {
+                    break;
+                }
+            }
+
+            if (constant is null || type.MetadataType != MetadataType.ValueType ||
+                type.Scope is not AssemblyNameReference scope)
+            {
+                return;
+            }
+
+            if (!m_enumTypesByAssembly.TryGetValue(scope.Name, out var enumTypes))
+            {
+                m_enumTypesByAssembly[scope.Name] = enumTypes = new Dictionary<string, (TypeReference, Type)>();
+            }
+
+            Type underlyingType = constant.GetType();
+            if (enumTypes.TryGetValue(type.FullName, out var known) && known.UnderlyingType != underlyingType)
+            {
+                string storedTypeNames = $"{known.UnderlyingType.Name} and {underlyingType.Name}";
+                throw new InvalidOperationException(
+                    $"constants of enum {type.FullName} in {scope.Name} are stored as both {storedTypeNames}");
+            }
+
+            enumTypes[type.FullName] = (type, underlyingType);
+        }
+
+        public override AssemblyDefinition Resolve(AssemblyNameReference name)
+        {
+            try
+            {
+                return base.Resolve(name);
+            }
+            catch (AssemblyResolutionException) when (m_enumTypesByAssembly.ContainsKey(name.Name))
+            {
+                AssemblyDefinition stub = CreateStub(name, m_enumTypesByAssembly[name.Name].Values);
+                RegisterAssembly(stub);
+                return stub;
+            }
+        }
+
+        private static AssemblyDefinition CreateStub(AssemblyNameReference assemblyReference,
+            IEnumerable<(TypeReference Type, Type UnderlyingType)> enumTypes)
+        {
+            AssemblyNameDefinition stubAssemblyName = new(assemblyReference.Name, assemblyReference.Version)
+                                                      {
+                                                          Culture = assemblyReference.Culture,
+                                                          PublicKeyToken = assemblyReference.PublicKeyToken,
+                                                      };
+            AssemblyDefinition stub = AssemblyDefinition.CreateAssembly(stubAssemblyName, assemblyReference.Name,
+                ModuleKind.Dll);
+            ModuleDefinition module = stub.MainModule;
+            TypeReference enumBaseType = module.ImportReference(typeof(Enum));
+            var stubTypes = new Dictionary<string, TypeDefinition>(StringComparer.Ordinal);
+
+            TypeDefinition GetOrAdd(TypeReference type, Type? underlyingType)
+            {
+                if (stubTypes.TryGetValue(type.FullName, out TypeDefinition? stubType))
+                {
+                    return stubType;
+                }
+
+                stubType = underlyingType is null
+                    ? new TypeDefinition(type.Namespace, type.Name, TypeAttributes.Public, module.TypeSystem.Object)
+                    : new TypeDefinition(type.Namespace, type.Name, TypeAttributes.Public | TypeAttributes.Sealed,
+                        enumBaseType);
+                if (underlyingType is not null)
+                {
+                    stubType.Fields.Add(new FieldDefinition("value__",
+                        FieldAttributes.Public | FieldAttributes.SpecialName | FieldAttributes.RTSpecialName,
+                        module.ImportReference(underlyingType)));
+                }
+
+                if (type.DeclaringType is { } declaringType)
+                {
+                    stubType.Attributes = (stubType.Attributes & ~TypeAttributes.VisibilityMask) |
+                                          TypeAttributes.NestedPublic;
+                    GetOrAdd(declaringType, null).NestedTypes.Add(stubType);
+                }
+                else
+                {
+                    module.Types.Add(stubType);
+                }
+
+                stubTypes[type.FullName] = stubType;
+                return stubType;
+            }
+
+            foreach ((TypeReference type, Type underlyingType) in enumTypes)
+            {
+                GetOrAdd(type, underlyingType);
+            }
+
+            return stub;
         }
     }
 

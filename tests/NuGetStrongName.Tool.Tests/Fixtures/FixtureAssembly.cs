@@ -7,7 +7,9 @@ using Mono.Cecil.Cil;
 
 namespace JIT.NuGetStrongName.Tool.Tests.Fixtures;
 
-/// <summary>Describes a small generated assembly. References are emitted with a null public key token unless given.</summary>
+/// <summary>
+///     Describes a small generated assembly. References are emitted with a null public key token unless given.
+/// </summary>
 public sealed class FixtureAssembly
 {
     public required string Name { get; init; }
@@ -29,6 +31,15 @@ public sealed class FixtureAssembly
 
     /// <summary>Name of a referenced assembly whose type is used as a typeof() custom attribute argument.</summary>
     public string? TypeArgumentFrom { get; init; }
+
+    /// <summary>
+    ///     Name of a referenced assembly whose enums type constants, as an optional parameter's default value does:
+    ///     <c>Marker.Configure(Level level = 2, Outer.Inner inner = 7, Mode? mode = 3)</c> and
+    ///     <c>const Level DefaultLevel = 2</c>,
+    ///     where <c>Level : int</c>, <c>Mode : short</c> and the nested <c>Outer.Inner : byte</c> live in that
+    ///     assembly's namespace.
+    /// </summary>
+    public string? EnumConstantsFrom { get; init; }
 
     public bool ReferenceAssembly { get; init; }
 
@@ -59,7 +70,9 @@ public sealed class FixtureAssembly
     /// </summary>
     public bool TamperCountersignature { get; init; }
 
-    /// <summary>Signs with <see cref="Key" /> using SHA-256, declared as the hash algorithm of its public key.</summary>
+    /// <summary>
+    ///     Signs with <see cref="Key" /> using SHA-256, declared as the hash algorithm of its public key.
+    /// </summary>
     public bool Sha256 { get; init; }
 
     public byte[] Build()
@@ -74,7 +87,16 @@ public sealed class FixtureAssembly
         try
         {
             var name = new AssemblyNameDefinition(Name, Version) { Culture = Culture ?? "" };
-            using var assembly = AssemblyDefinition.CreateAssembly(name, Name, ModuleKind.Dll);
+            // Cecil resolves a constant's enum type when writing it, so the enum assembly is written here first.
+            using var resolver = new DefaultAssemblyResolver();
+            resolver.AddSearchDirectory(dir);
+            if (EnumConstantsFrom is not null)
+            {
+                WriteEnumAssembly(EnumConstantsFrom, Version, Path.Combine(dir, $"{EnumConstantsFrom}.dll"));
+            }
+
+            using var assembly = AssemblyDefinition.CreateAssembly(name, Name,
+                new ModuleParameters { Kind = ModuleKind.Dll, AssemblyResolver = resolver });
             ModuleDefinition module = assembly.MainModule;
             var marker = new TypeDefinition(Name, "Marker", TypeAttributes.Public | TypeAttributes.Class,
                 module.TypeSystem.Object);
@@ -128,6 +150,11 @@ public sealed class FixtureAssembly
                 var attribute = new CustomAttribute(attrCtor);
                 attribute.ConstructorArguments.Add(new CustomAttributeArgument(typeType, target));
                 marker.CustomAttributes.Add(attribute);
+            }
+
+            if (EnumConstantsFrom is not null)
+            {
+                AddEnumConstants(module, marker, references[EnumConstantsFrom]);
             }
 
             if (ReferenceAssembly)
@@ -292,6 +319,62 @@ public sealed class FixtureAssembly
         var attribute = new CustomAttribute(ctor);
         attribute.ConstructorArguments.Add(new CustomAttributeArgument(argType, value));
         module.Assembly.CustomAttributes.Add(attribute);
+    }
+
+    /// <summary>
+    ///     Writes an assembly defining <c>{name}.Level : int</c>, <c>{name}.Mode : short</c> and
+    ///     <c>{name}.Outer.Inner : byte</c>.
+    /// </summary>
+    private static void WriteEnumAssembly(string name, Version version, string path)
+    {
+        using var assembly = AssemblyDefinition.CreateAssembly(new AssemblyNameDefinition(name, version), name,
+            ModuleKind.Dll);
+        ModuleDefinition module = assembly.MainModule;
+        TypeReference enumType = new("System", "Enum", module, module.TypeSystem.CoreLibrary);
+
+        TypeDefinition Enum(string ns, string typeName, TypeAttributes visibility, TypeReference underlyingType)
+        {
+            var type = new TypeDefinition(ns, typeName, visibility | TypeAttributes.Sealed, enumType);
+            type.Fields.Add(new FieldDefinition("value__",
+                FieldAttributes.Public | FieldAttributes.SpecialName | FieldAttributes.RTSpecialName,
+                underlyingType));
+            return type;
+        }
+
+        module.Types.Add(Enum(name, "Level", TypeAttributes.Public, module.TypeSystem.Int32));
+        module.Types.Add(Enum(name, "Mode", TypeAttributes.Public, module.TypeSystem.Int16));
+        var outer = new TypeDefinition(name, "Outer", TypeAttributes.Public | TypeAttributes.Class,
+            module.TypeSystem.Object);
+        outer.NestedTypes.Add(Enum("", "Inner", TypeAttributes.NestedPublic, module.TypeSystem.Byte));
+        module.Types.Add(outer);
+        assembly.Write(path);
+    }
+
+    private static void AddEnumConstants(ModuleDefinition module, TypeDefinition marker, AssemblyNameReference scope)
+    {
+        var level = new TypeReference(scope.Name, "Level", module, scope, true);
+        var inner = new TypeReference("", "Inner", module, scope, true)
+                    {
+                        DeclaringType = new TypeReference(scope.Name, "Outer", module, scope),
+                    };
+
+        var configure = new MethodDefinition("Configure",
+            MethodAttributes.Public | MethodAttributes.Static | MethodAttributes.HideBySig, module.TypeSystem.Void);
+        configure.Parameters.Add(new ParameterDefinition("level", ParameterAttributes.Optional, level)
+                                 { Constant = 2 });
+        configure.Parameters.Add(new ParameterDefinition("inner", ParameterAttributes.Optional, inner)
+                                 { Constant = (byte)7 });
+        var nullable = new TypeReference("System", "Nullable`1", module, module.TypeSystem.CoreLibrary, true);
+        nullable.GenericParameters.Add(new GenericParameter(nullable));
+        var mode = new TypeReference(scope.Name, "Mode", module, scope, true);
+        var nullableMode = new GenericInstanceType(nullable) { GenericArguments = { mode } };
+        configure.Parameters.Add(new ParameterDefinition("mode", ParameterAttributes.Optional, nullableMode)
+                                 { Constant = (short)3 });
+        configure.Body.GetILProcessor().Emit(OpCodes.Ret);
+        marker.Methods.Add(configure);
+
+        marker.Fields.Add(new FieldDefinition("DefaultLevel",
+            FieldAttributes.Public | FieldAttributes.Static | FieldAttributes.Literal, level) { Constant = 2 });
     }
 
     /// <summary>A minimal valid PE image without CLI metadata, standing in for a native DLL.</summary>
