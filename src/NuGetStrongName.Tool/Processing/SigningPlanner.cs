@@ -42,8 +42,8 @@ public sealed class AssetPlan
     public Dictionary<string, string> ReferenceRewrites { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    ///     InternalsVisibleTo friend name → full public key (hex) to write, null meaning the signing key. Only friends in
-    ///     this package whose entry does not already name their final key.
+    ///     InternalsVisibleTo friend name → full public key (hex) to write, null meaning the signing key. Only friends
+    ///     in this package whose entry does not already name their final key.
     /// </summary>
     public Dictionary<string, string?> FriendKeys { get; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -69,7 +69,9 @@ public sealed class SigningPlan
 public static class SigningPlanner
 {
     /// <param name="assets"></param>
-    /// <param name="signingKeyToken">Token of the signing key, or null when only checking whether work is required.</param>
+    /// <param name="signingKeyToken">
+    ///     Token of the signing key, or null when only checking whether work is required.
+    /// </param>
     /// <param name="assemblyMappings">Explicit cross-package mappings: assembly name → token.</param>
     public static SigningPlan Plan(IReadOnlyList<PackageAsset> assets, string? signingKeyToken,
         IReadOnlyDictionary<string, string> assemblyMappings)

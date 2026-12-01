@@ -1,11 +1,13 @@
 namespace JIT.NuGetStrongName.Inspection;
 
-/// <summary>One InternalsVisibleTo entry: the friend's simple name and, when given, its full public key (hex).</summary>
+/// <summary>
+///     One InternalsVisibleTo entry: the friend's simple name and, when given, its full public key (hex).
+/// </summary>
 public sealed record FriendAssembly(string Name, string? PublicKey)
 {
     /// <summary>
-    ///     Parses "Name" or "Name, PublicKey=hex". Anything else (other name parts, a malformed key) returns null and is
-    ///     left alone by the planner and the rewriter alike.
+    ///     Parses "Name" or "Name, PublicKey=hex". Anything else (other name parts, a malformed key) returns null and
+    ///     is left alone by the planner and the rewriter alike.
     /// </summary>
     public static FriendAssembly? Parse(string value)
     {

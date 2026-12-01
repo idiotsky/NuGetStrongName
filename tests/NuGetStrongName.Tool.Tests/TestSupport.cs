@@ -28,7 +28,9 @@ public sealed record CliResult(int ExitCode, JsonElement Json, string StdOut, st
     }
 }
 
-/// <summary>Runs once before any test in this namespace: removes work directories left over from earlier runs.</summary>
+/// <summary>
+///     Runs once before any test in this namespace: removes work directories left over from earlier runs.
+/// </summary>
 [SetUpFixture]
 public sealed class WorkRootCleanup
 {

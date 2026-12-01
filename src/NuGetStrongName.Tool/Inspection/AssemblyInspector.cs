@@ -105,7 +105,9 @@ public static class AssemblyInspector
         }
     }
 
-    /// <summary>The manifest resources stored inside the assembly file itself (not linked files or other assemblies).</summary>
+    /// <summary>
+    ///     The manifest resources stored inside the assembly file itself (not linked files or other assemblies).
+    /// </summary>
     public static List<(string Name, byte[] Content)> ReadEmbeddedResources(string path)
     {
         using PEReader pe = new(File.OpenRead(path), PEStreamOptions.PrefetchEntireImage);
@@ -125,7 +127,8 @@ public static class AssemblyInspector
                 continue;
             }
 
-            // Each embedded resource is a 4-byte length followed by its bytes, at its offset in the resources directory.
+            // Each embedded resource is a 4-byte length followed by its bytes, at its offset in the resources
+            // directory.
             BlobReader reader = section.GetReader((int)resource.Offset, section.Length - (int)resource.Offset);
             resources.Add((md.GetString(resource.Name), reader.ReadBytes(reader.ReadInt32())));
         }

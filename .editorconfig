@@ -7,6 +7,7 @@ ij_markdown_wrap_text_inside_blockquotes = false
 ij_markdown_keep_line_breaks_inside_text_blocks = true
 
 [*.cs]
+# For the IDE only; the build ignores it. LineLengthTests in the unit tests fails on any longer line.
 max_line_length = 120
 
 # Naming. Roslyn applies the most specific matching rule, so const fields are PascalCase, not m_camelCase.

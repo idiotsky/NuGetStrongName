@@ -15,10 +15,14 @@ public enum SignatureState
     /// <summary>The signature verifies against the assembly's public key.</summary>
     Valid,
 
-    /// <summary>A public key is present but the signature is absent, zeroed (delay/public signed) or does not verify.</summary>
+    /// <summary>
+    ///     A public key is present but the signature is absent, zeroed (delay/public signed) or does not verify.
+    /// </summary>
     Invalid,
 
-    /// <summary>The public key is a platform key (e.g. the ECMA key) whose signature cannot be checked locally.</summary>
+    /// <summary>
+    ///     The public key is a platform key (e.g. the ECMA key) whose signature cannot be checked locally.
+    /// </summary>
     PlatformKey,
 }
 

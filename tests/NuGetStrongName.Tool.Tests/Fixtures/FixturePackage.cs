@@ -17,7 +17,9 @@ public sealed class FixturePackage
 
     public bool WithPackageSignature { get; init; }
 
-    /// <summary>Line ending for the generated XML parts; null keeps whatever this source file was checked out with.</summary>
+    /// <summary>
+    ///     Line ending for the generated XML parts; null keeps whatever this source file was checked out with.
+    /// </summary>
     public string? NewLine { get; init; }
 
     /// <summary>Writes the generated XML parts with a UTF-8 byte order mark.</summary>
@@ -48,10 +50,18 @@ public sealed class FixturePackage
         Directory.CreateDirectory(directory);
         string path = Path.Combine(directory, $"{Id}.{Version}.nupkg");
         using ZipArchive zip = ZipFile.Open(path, ZipArchiveMode.Create);
+        const string openXmlPackageNamespace = "http://schemas.openxmlformats.org/package/2006";
+        const string manifestType = "http://schemas.microsoft.com/packaging/2010/07/manifest";
+        const string corePropertiesType = $"{openXmlPackageNamespace}/relationships/metadata/core-properties";
+        const string corePropertiesPath = "/package/services/metadata/core-properties/abc.psmdcp";
+        string relationships = $"""<Relationships xmlns="{openXmlPackageNamespace}/relationships">""" +
+            $"""<Relationship Type="{manifestType}" Target="/{Id}.nuspec" Id="R1" />""" +
+            $"""<Relationship Type="{corePropertiesType}" Target="{corePropertiesPath}" Id="R2" />""" +
+            "</Relationships>";
         Put(zip, "_rels/.rels",
             $"""
              <?xml version="1.0" encoding="utf-8"?>
-             <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Type="http://schemas.microsoft.com/packaging/2010/07/manifest" Target="/{Id}.nuspec" Id="R1" /><Relationship Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="/package/services/metadata/core-properties/abc.psmdcp" Id="R2" /></Relationships>
+             {relationships}
              """);
         Put(zip, $"{Id}.nuspec", Nuspec());
         foreach ((string name, byte[] content) in Files)
@@ -60,15 +70,27 @@ public sealed class FixturePackage
             stream.Write(content);
         }
 
+        const string openXmlContentTypePrefix = "application/vnd.openxmlformats-package";
+        string contentTypes = $"""<Types xmlns="{openXmlPackageNamespace}/content-types">""" +
+            $"""<Default Extension="rels" ContentType="{openXmlContentTypePrefix}.relationships+xml" />""" +
+            """<Default Extension="nuspec" ContentType="application/octet" />""" +
+            """<Default Extension="dll" ContentType="application/octet" />""" +
+            $"""<Default Extension="psmdcp" ContentType="{openXmlContentTypePrefix}.core-properties+xml" />""" +
+            "</Types>";
         Put(zip, "[Content_Types].xml",
-            """
-            <?xml version="1.0" encoding="utf-8"?>
-            <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml" /><Default Extension="nuspec" ContentType="application/octet" /><Default Extension="dll" ContentType="application/octet" /><Default Extension="psmdcp" ContentType="application/vnd.openxmlformats-package.core-properties+xml" /></Types>
-            """);
+            $"""
+             <?xml version="1.0" encoding="utf-8"?>
+             {contentTypes}
+             """);
+        const string corePropertiesNamespace = $"{openXmlPackageNamespace}/metadata/core-properties";
+        string coreProperties = """<coreProperties xmlns:dc="http://purl.org/dc/elements/1.1/" """ +
+            $"""xmlns="{corePropertiesNamespace}">""" +
+            $"<dc:creator>test</dc:creator><dc:identifier>{Id}</dc:identifier><version>{Version}</version>" +
+            "</coreProperties>";
         Put(zip, "package/services/metadata/core-properties/abc.psmdcp",
             $"""
              <?xml version="1.0" encoding="utf-8"?>
-             <coreProperties xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns="http://schemas.openxmlformats.org/package/2006/metadata/core-properties"><dc:creator>test</dc:creator><dc:identifier>{Id}</dc:identifier><version>{Version}</version></coreProperties>
+             {coreProperties}
              """);
         if (WithPackageSignature)
         {
@@ -81,7 +103,11 @@ public sealed class FixturePackage
     private string Nuspec()
     {
         IEnumerable<string> groups = Dependencies.GroupBy(d => d.Framework).Select(g =>
-                $"<group targetFramework=\"{g.Key}\">{string.Concat(g.Select(d => $"<dependency id=\"{d.Id}\" version=\"{d.Version}\" />"))}</group>");
+            {
+                string dependencies = string.Concat(g.Select(d =>
+                    $"<dependency id=\"{d.Id}\" version=\"{d.Version}\" />"));
+                return $"<group targetFramework=\"{g.Key}\">{dependencies}</group>";
+            });
         return $"""
                 <?xml version="1.0" encoding="utf-8"?>
                 <package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">

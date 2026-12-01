@@ -5,7 +5,9 @@ using System.Xml.Linq;
 
 namespace JIT.NuGetStrongName.Packaging;
 
-/// <summary>An extracted copy of a .nupkg inside a private workspace directory. The input file is never modified.</summary>
+/// <summary>
+///     An extracted copy of a .nupkg inside a private workspace directory. The input file is never modified.
+/// </summary>
 public sealed class PackageArchive
 {
     public const string PackageSignatureEntry = ".signature.p7s";
@@ -111,7 +113,10 @@ public sealed class PackageArchive
         }
     }
 
-    /// <summary>Writes a new package from the workspace, preserving entry order and timestamps, without the package signature.</summary>
+    /// <summary>
+    ///     Writes a new package from the workspace, preserving entry order and timestamps, without the package
+    ///     signature.
+    /// </summary>
     public void WritePackage(string destination, IReadOnlyDictionary<string, string> renamedEntries)
     {
         using FileStream stream = new(destination, FileMode.CreateNew, FileAccess.Write);
@@ -229,10 +234,11 @@ public static class ManifestEditor
     }
 
     /// <summary>
-    ///     Saves without reformatting, keeping the file's encoding, byte order mark, line endings and the presence
-    ///     of an XML declaration. The XML reader normalizes CRLF to LF and <see cref="XDocument.Save(string, SaveOptions)" />
-    ///     would write the platform's newline, always a UTF-8 BOM and always a declaration, so the same package would
-    ///     otherwise produce different manifests on Windows and Linux, or differ from its upstream bytes.
+    ///     Saves without reformatting, keeping the file's encoding, byte order mark, line endings and the presence of
+    ///     an XML declaration. The XML reader normalizes CRLF to LF and
+    ///     <see cref="XDocument.Save(string, SaveOptions)" /> would write the platform's newline, always a UTF-8 BOM
+    ///     and always a declaration, so the same package would otherwise produce different manifests on Windows and
+    ///     Linux, or differ from its upstream bytes.
     ///     Known normalizations: mixed line endings are written as CRLF, the declaration is rewritten in the writer's
     ///     form (double quotes, lower-case encoding name), <c>&amp;#xD;</c> in text becomes a line break, and line
     ///     breaks inside attribute values are spaces (XML attribute normalization when reading).

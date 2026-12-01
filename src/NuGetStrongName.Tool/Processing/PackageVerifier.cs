@@ -20,7 +20,9 @@ public static class PackageVerifier
     private const string NullPublicKeyToken = "PublicKeyToken=null";
 
     /// <param name="archive">The extracted package.</param>
-    /// <param name="embeddedDirectory">Where assemblies embedded as resources in a package assembly are extracted to.</param>
+    /// <param name="embeddedDirectory">
+    ///     Where assemblies embedded as resources in a package assembly are extracted to.
+    /// </param>
     public static List<PackageAsset> CollectAssets(PackageArchive archive, string embeddedDirectory)
     {
         List<PackageAsset> assets = new();

@@ -9,7 +9,10 @@ public sealed record AssetGroupKey(string Path, string Kind, string? Framework, 
 {
     public bool IsReference => Kind == "ref";
 
-    /// <summary>The implementation group whose assemblies this group binds against at run time (same TFM under <c>lib/</c>).</summary>
+    /// <summary>
+    ///     The implementation group whose assemblies this group binds against at run time (same TFM under
+    ///     <c>lib/</c>).
+    /// </summary>
     public string? CompanionLibPath => Kind == "lib" || Framework is null ? null : $"lib/{Framework}";
 }
 
@@ -27,7 +30,10 @@ public static class PackageLayout
         return m_assemblyExtensions.Any(entryPath.EndsWithIgnoreCase);
     }
 
-    /// <summary>Returns the asset group for a package entry, or null when the entry is outside lib/, ref/ and runtimes/*/lib/.</summary>
+    /// <summary>
+    ///     Returns the asset group for a package entry, or null when the entry is outside lib/, ref/ and
+    ///     runtimes/*/lib/.
+    /// </summary>
     public static AssetGroupKey? GetAssetGroup(string entryPath)
     {
         string[] segments = NormalizeEntryPath(entryPath).Split('/');

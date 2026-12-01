@@ -301,7 +301,7 @@ public sealed class StrongNameVerifierTests
                    Name = "Enhanced",
                    Key = TestKeys.VendorKey,
                    SignatureKey = TestKeys.EnhancedSignatureKey,
-                   TamperCountersignature = tamperCountersignature
+                   TamperCountersignature = tamperCountersignature,
                };
     }
 

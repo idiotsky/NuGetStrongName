@@ -33,7 +33,8 @@ if (toolTfms.Count == 0)
 }
 
 bool isWindows = OperatingSystem.IsWindows();
-string[] fixtureTfms = ["net462", "net472", "net48", "netstandard2.0", "netstandard2.1", "net8.0", "net10.0", "net11.0"];
+string[] fixtureTfms = ["net462", "net472", "net48", "netstandard2.0", "netstandard2.1", "net8.0", "net10.0",
+    "net11.0"];
 string[] assemblyNames = ["Compat.Api", "Compat.Core"];
 (string Consumer, string Fixture, string Framework)[] consumers =
 [
@@ -71,14 +72,15 @@ string token = TokenOf(File.ReadAllBytes(signingKeyPath));
 Console.WriteLine($"package signing token={token}");
 
 string inputDir = Path.Combine(workDir, "input");
-Require(Run("dotnet", ["pack", Path.Combine(compatDir, "Fixture", "Compat.Api", "Compat.Api.csproj"), "-c", "Release", "-o", inputDir,
-    "--artifacts-path", Path.Combine(workDir, "build", "fixture")], repoDir, "pack-fixture").Exit == 0, "pack fixture");
+Require(Run("dotnet", ["pack", Path.Combine(compatDir, "Fixture", "Compat.Api", "Compat.Api.csproj"), "-c", "Release",
+    "-o", inputDir, "--artifacts-path", Path.Combine(workDir, "build", "fixture")], repoDir, "pack-fixture").Exit == 0,
+    "pack fixture");
 string inputPackage = Path.Combine(inputDir, "Compat.Fixture.1.2.3.nupkg");
 string inputExtracted = Path.Combine(workDir, "input-extracted");
 ZipFile.ExtractToDirectory(inputPackage, inputExtracted);
 
-Require(Run("dotnet", ["build", Path.Combine(repoDir, "src", "NuGetStrongName.Tool", "NuGetStrongName.Tool.csproj"), "-c", "Release"],
-    repoDir, "build-tool").Exit == 0, "build tool");
+Require(Run("dotnet", ["build", Path.Combine(repoDir, "src", "NuGetStrongName.Tool", "NuGetStrongName.Tool.csproj"),
+    "-c", "Release"], repoDir, "build-tool").Exit == 0, "build tool");
 
 string? snPath = isWindows ? FindSn() : null;
 if (isWindows)
@@ -86,24 +88,28 @@ if (isWindows)
     Require(snPath is not null, "sn.exe found (Windows SDK NETFX tools)");
 }
 
-// Negative control: the consumer against the unsigned input must fail with CS8002, or the compile check proves nothing.
-// The compiler reports CS8002 only for .NET Framework consumers; modern consumers are covered by their runtime token checks.
+// Negative control: the consumer against the unsigned input must fail with CS8002, or the compile check proves
+// nothing. The compiler reports CS8002 only for .NET Framework consumers; modern consumers are covered by their
+// runtime token checks.
 string controlOutput = Path.Combine(workDir, "control");
-(int controlExit, string controlLog) = Run("dotnet", ConsumerBuildArgs("net48", Path.Combine(inputExtracted, "lib", "net48"), controlOutput),
-    repoDir, "control-unsigned-consumer");
+(int controlExit, string controlLog) = Run("dotnet",
+    ConsumerBuildArgs("net48", Path.Combine(inputExtracted, "lib", "net48"), controlOutput), repoDir,
+    "control-unsigned-consumer");
 Require(controlExit != 0 && controlLog.Contains("CS8002"), "unsigned net48 control consumer fails with CS8002");
 
 foreach (string toolTfm in toolTfms)
 {
-    string toolDll = Path.Combine(repoDir, "src", "NuGetStrongName.Tool", "bin", "Release", toolTfm, "NuGetStrongName.Tool.dll");
+    string toolDll = Path.Combine(repoDir, "src", "NuGetStrongName.Tool", "bin", "Release", toolTfm,
+        "NuGetStrongName.Tool.dll");
     string toolWork = Path.Combine(workDir, toolTfm);
     string signedDir = Path.Combine(toolWork, "signed");
     Console.WriteLine();
     Console.WriteLine($"=== tool {toolTfm} ===");
     Run("dotnet", [toolDll, "--version"], repoDir, $"{toolTfm}-version", echo: true);
 
-    (int signExit, string signLog) = Run("dotnet", [toolDll, "sign-package", "--input", inputPackage, "--key-file", signingKeyPath, "--output", signedDir,
-        "--output-version", "1.2.3-signed"], repoDir, $"{toolTfm}-sign");
+    (int signExit, string signLog) = Run("dotnet", [toolDll, "sign-package", "--input", inputPackage,
+        "--key-file", signingKeyPath, "--output", signedDir, "--output-version", "1.2.3-signed"], repoDir,
+        $"{toolTfm}-sign");
     Require(signExit == 0 && StatusOf(signLog) == "signed", $"{toolTfm}: sign-package status signed");
     string signedPackage = Path.Combine(signedDir, "Compat.Fixture.1.2.3-signed.nupkg");
     if (!File.Exists(signedPackage))
@@ -111,8 +117,8 @@ foreach (string toolTfm in toolTfms)
         continue;
     }
 
-    (int verifyExit, string verifyLog) = Run("dotnet", [toolDll, "verify-package", "--input", signedPackage, "--public-key-token", token],
-        repoDir, $"{toolTfm}-verify");
+    (int verifyExit, string verifyLog) = Run("dotnet", [toolDll, "verify-package", "--input", signedPackage,
+        "--public-key-token", token], repoDir, $"{toolTfm}-verify");
     Require(verifyExit == 0 && StatusOf(verifyLog) == "verified", $"{toolTfm}: verify-package status verified");
 
     string signedExtracted = Path.Combine(toolWork, "signed-extracted");
@@ -120,14 +126,16 @@ foreach (string toolTfm in toolTfms)
     CheckPackageContents(toolTfm, inputPackage, signedPackage);
     foreach (string tfm in fixtureTfms)
     {
-        CheckTargetGroup(toolTfm, tfm, Path.Combine(inputExtracted, "lib", tfm), Path.Combine(signedExtracted, "lib", tfm));
+        CheckTargetGroup(toolTfm, tfm, Path.Combine(inputExtracted, "lib", tfm),
+            Path.Combine(signedExtracted, "lib", tfm));
     }
 
     foreach ((string consumerTfm, string fixtureTfm, string framework) in consumers)
     {
         string label = $"{toolTfm}: consumer {consumerTfm} on lib/{fixtureTfm}";
         string outputDir = Path.Combine(toolWork, "consumers", $"{consumerTfm}-{fixtureTfm}");
-        int buildExit = Run("dotnet", ConsumerBuildArgs(consumerTfm, Path.Combine(signedExtracted, "lib", fixtureTfm), outputDir), repoDir,
+        int buildExit = Run("dotnet",
+            ConsumerBuildArgs(consumerTfm, Path.Combine(signedExtracted, "lib", fixtureTfm), outputDir), repoDir,
             $"{toolTfm}-build-{consumerTfm}-{fixtureTfm}").Exit;
         if (!Require(buildExit == 0, $"{label} builds with CS8002 as error"))
         {
@@ -144,7 +152,8 @@ foreach (string toolTfm in toolTfms)
         (string file, string[] runArgs) = isFramework
             ? (Path.Combine(outputDir, "Consumer.exe"), new[] { token, framework })
             : ("dotnet", new[] { Path.Combine(outputDir, "Consumer.dll"), token, framework });
-        (int runExit, string runLog) = Run(file, runArgs, outputDir, $"{toolTfm}-run-{consumerTfm}-{fixtureTfm}", echo: true);
+        (int runExit, string runLog) = Run(file, runArgs, outputDir, $"{toolTfm}-run-{consumerTfm}-{fixtureTfm}",
+            echo: true);
         Require(runExit == 0 && runLog.Contains("CONSUMER OK"), $"{label} runs");
     }
 }
@@ -157,21 +166,23 @@ if (failures.Count > 0)
     return 1;
 }
 
-Console.WriteLine($"COMPAT OK ({string.Join(", ", toolTfms)}; {(isWindows ? "Framework consumers run" : "Framework consumers compiled only")})");
+string consumerNote = isWindows ? "Framework consumers run" : "Framework consumers compiled only";
+Console.WriteLine($"COMPAT OK ({string.Join(", ", toolTfms)}; {consumerNote})");
 return 0;
 
 string[] ConsumerBuildArgs(string consumerTfm, string fixtureLibDir, string outputDir) =>
 [
     "build", Path.Combine(compatDir, "Consumer", "Consumer.csproj"), "-c", "Release", $"-p:ConsumerTfm={consumerTfm}",
-    $"-p:FixtureLibDir={fixtureLibDir}{Path.DirectorySeparatorChar}", $"-p:ConsumerKeyFile={consumerKeyPath}", "-o", outputDir,
-    "--artifacts-path", Path.Combine(outputDir + "-build"),
+    $"-p:FixtureLibDir={fixtureLibDir}{Path.DirectorySeparatorChar}", $"-p:ConsumerKeyFile={consumerKeyPath}",
+    "-o", outputDir, "--artifacts-path", Path.Combine(outputDir + "-build"),
 ];
 
 void CheckPackageContents(string toolTfm, string inputPath, string outputPath)
 {
     using ZipArchive input = ZipFile.OpenRead(inputPath);
     using ZipArchive output = ZipFile.OpenRead(outputPath);
-    Dictionary<string, ZipArchiveEntry> outputEntries = output.Entries.ToDictionary(e => e.FullName, StringComparer.Ordinal);
+    Dictionary<string, ZipArchiveEntry> outputEntries = output.Entries.ToDictionary(e => e.FullName,
+        StringComparer.Ordinal);
     foreach (ZipArchiveEntry entry in input.Entries)
     {
         if (!outputEntries.TryGetValue(entry.FullName, out ZipArchiveEntry? copy))
@@ -180,7 +191,8 @@ void CheckPackageContents(string toolTfm, string inputPath, string outputPath)
             continue;
         }
 
-        // Assemblies are rewritten; the nuspec and OPC metadata carry the new version. Everything else must be unchanged.
+        // Assemblies are rewritten; the nuspec and OPC metadata carry the new version. Everything else must be
+        // unchanged.
         string extension = Path.GetExtension(entry.FullName);
         if (extension is not (".dll" or ".nuspec" or ".psmdcp"))
         {
@@ -188,7 +200,8 @@ void CheckPackageContents(string toolTfm, string inputPath, string outputPath)
         }
     }
 
-    Require(output.Entries.Count == input.Entries.Count, $"{toolTfm}: signed package has the same {input.Entries.Count} entries");
+    Require(output.Entries.Count == input.Entries.Count,
+        $"{toolTfm}: signed package has the same {input.Entries.Count} entries");
 }
 
 void CheckTargetGroup(string toolTfm, string tfm, string inputLib, string outputLib)
@@ -199,25 +212,28 @@ void CheckTargetGroup(string toolTfm, string tfm, string inputLib, string output
         string inputFile = Path.Combine(inputLib, $"{name}.dll");
         string outputFile = Path.Combine(outputLib, $"{name}.dll");
         (Version inputVersion, string inputToken, _, _) = ReadIdentity(inputFile);
-        (Version outputVersion, string outputToken, bool signedFlag, Dictionary<string, (Version, string)> references) = ReadIdentity(outputFile);
+        (Version outputVersion, string outputToken, bool signedFlag, Dictionary<string, (Version, string)> references) =
+            ReadIdentity(outputFile);
         Require(inputToken.Length == 0, $"{label} input is unsigned");
         Require(outputToken == token && signedFlag, $"{label} has token {token} and the strong-name-signed flag");
         Require(outputVersion == inputVersion, $"{label} keeps version {inputVersion}");
         if (name == "Compat.Api")
         {
-            bool repaired = references.TryGetValue("Compat.Core", out (Version Version, string Token) core) && core.Token == token
-                && core.Version == inputVersion;
+            bool repaired = references.TryGetValue("Compat.Core", out (Version Version, string Token) core)
+                && core.Token == token && core.Version == inputVersion;
             Require(repaired, $"{label} references Compat.Core {inputVersion} with token {token}");
         }
 
         if (snPath is not null)
         {
-            Require(Run(snPath, ["-q", "-vf", outputFile], outputLib, $"{toolTfm}-sn-{tfm}-{name}").Exit == 0, $"{label} passes sn -vf");
+            Require(Run(snPath, ["-q", "-vf", outputFile], outputLib, $"{toolTfm}-sn-{tfm}-{name}").Exit == 0,
+                $"{label} passes sn -vf");
         }
     }
 }
 
-(Version Version, string Token, bool SignedFlag, Dictionary<string, (Version, string)> References) ReadIdentity(string path)
+(Version Version, string Token, bool SignedFlag, Dictionary<string, (Version, string)> References)
+    ReadIdentity(string path)
 {
     using PEReader pe = new(File.OpenRead(path));
     MetadataReader metadata = pe.GetMetadataReader();
@@ -228,7 +244,9 @@ void CheckTargetGroup(string toolTfm, string tfm, string inputLib, string output
     {
         AssemblyReference reference = metadata.GetAssemblyReference(handle);
         byte[] value = metadata.GetBlobBytes(reference.PublicKeyOrToken);
-        string referenceToken = (reference.Flags & System.Reflection.AssemblyFlags.PublicKey) != 0 ? TokenOfPublicKey(value) : Convert.ToHexStringLower(value);
+        string referenceToken = (reference.Flags & System.Reflection.AssemblyFlags.PublicKey) != 0
+            ? TokenOfPublicKey(value)
+            : Convert.ToHexStringLower(value);
         references[metadata.GetString(reference.Name)] = (reference.Version, referenceToken);
     }
 
@@ -238,7 +256,11 @@ void CheckTargetGroup(string toolTfm, string tfm, string inputLib, string output
 
 (int Exit, string Log) Run(string file, string[] arguments, string workingDirectory, string name, bool echo = false)
 {
-    ProcessStartInfo start = new(file) { WorkingDirectory = workingDirectory, RedirectStandardOutput = true, RedirectStandardError = true };
+    ProcessStartInfo start = new(file)
+                             {
+                                 WorkingDirectory = workingDirectory, RedirectStandardOutput = true,
+                                 RedirectStandardError = true,
+                             };
     foreach (string argument in arguments)
     {
         start.ArgumentList.Add(argument);
@@ -250,7 +272,8 @@ void CheckTargetGroup(string toolTfm, string tfm, string inputLib, string output
     process.WaitForExit();
     string log = $"{stdout}{stderr.Result}";
     string logPath = Path.Combine(logDir, $"{++logIndex:D3}-{name}.log");
-    File.WriteAllText(logPath, $"> {file} {string.Join(" ", arguments)}{Environment.NewLine}exit {process.ExitCode}{Environment.NewLine}{log}");
+    File.WriteAllText(logPath, $"> {file} {string.Join(" ", arguments)}{Environment.NewLine}" +
+        $"exit {process.ExitCode}{Environment.NewLine}{log}");
     if (echo)
     {
         Console.Write(log);
@@ -291,9 +314,11 @@ static byte[] HashOf(ZipArchiveEntry entry)
 
 static string? FindSn()
 {
-    string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Microsoft SDKs", "Windows");
+    string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Microsoft SDKs",
+        "Windows");
     return Directory.Exists(root)
-        ? Directory.EnumerateFiles(root, "sn.exe", SearchOption.AllDirectories).Where(p => p.Contains("NETFX")).OrderBy(p => p).LastOrDefault()
+        ? Directory.EnumerateFiles(root, "sn.exe", SearchOption.AllDirectories).Where(p => p.Contains("NETFX"))
+            .OrderBy(p => p).LastOrDefault()
         : null;
 }
 

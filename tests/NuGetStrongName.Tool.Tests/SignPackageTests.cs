@@ -23,14 +23,14 @@ public sealed class SignPackageTests : CliTestBase
                 new FixtureAssembly
                 {
                     Name = "Vendor.Core", References = ["Vendor.Data"],
-                    InternalsVisibleTo = ["Vendor.Service", "Vendor.Tests"]
+                    InternalsVisibleTo = ["Vendor.Service", "Vendor.Tests"],
                 });
             package.Add($"lib/{tfm}", new FixtureAssembly { Name = "Vendor.Data", References = ["Vendor.Core"] });
             package.Add($"lib/{tfm}",
                 new FixtureAssembly
                 {
                     Name = "Vendor.Service", References = ["Vendor.Core", "Vendor.Data"],
-                    TypeArgumentFrom = "Vendor.Core"
+                    TypeArgumentFrom = "Vendor.Core",
                 });
         }
 
@@ -99,7 +99,7 @@ public sealed class SignPackageTests : CliTestBase
         foreach (string name in new[]
                                 {
                                     "LICENSE.txt", "build/Vendor.Sdk.targets", "content/readme me.txt",
-                                    "lib/netstandard2.0/Vendor.Core.xml"
+                                    "lib/netstandard2.0/Vendor.Core.xml",
                                 })
         {
             Assert.That(signed[name], Is.EqualTo(original[name]), name);

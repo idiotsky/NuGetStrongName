@@ -26,14 +26,16 @@ public sealed class ReviewRegressionTests : CliTestBase
             .Write(Work);
     }
 
-    /// <summary>Vendor.Core, signed with the vendor key, grants its internals to Vendor.Friend, which is unsigned.</summary>
+    /// <summary>
+    ///     Vendor.Core, signed with the vendor key, grants its internals to Vendor.Friend, which is unsigned.
+    /// </summary>
     private string PreservedGrantorPackage()
     {
         return new FixturePackage { Id = "Ivt.Vendor", Version = "1.0.0" }
             .Add("lib/net48", new FixtureAssembly
                               {
                                   Name = "Vendor.Core", Key = TestKeys.VendorKey,
-                                  InternalsVisibleTo = [$"Vendor.Friend, PublicKey={PublicKeyOf(TestKeys.VendorKey)}"]
+                                  InternalsVisibleTo = [$"Vendor.Friend, PublicKey={PublicKeyOf(TestKeys.VendorKey)}"],
                               })
             .Add("lib/net48", new FixtureAssembly { Name = "Vendor.Friend" })
             .Write(Work);
@@ -213,7 +215,7 @@ public sealed class ReviewRegressionTests : CliTestBase
                               {
                                   Name = "Vendor.External",
                                   References = ["Somebody.Else"],
-                                  Key = TestKeys.VendorKey
+                                  Key = TestKeys.VendorKey,
                               })
             .Write(Work);
 
@@ -300,12 +302,12 @@ public sealed class ReviewRegressionTests : CliTestBase
     {
         string vendorKey = PublicKeyOf(TestKeys.VendorKey);
         string input = new FixturePackage { Id = "Ivt.Friends", Version = "1.0.0" }
-            .Add("lib/net48", new FixtureAssembly
-                              {
-                                  Name = "App",
-                                  InternalsVisibleTo =
-                                      ["Kept.Helper", $"Signed.Helper, PublicKey={vendorKey}", "App.Tests"]
-                              })
+            .Add("lib/net48",
+                new FixtureAssembly
+                {
+                    Name = "App",
+                    InternalsVisibleTo = ["Kept.Helper", $"Signed.Helper, PublicKey={vendorKey}", "App.Tests"],
+                })
             .Add("lib/net48", new FixtureAssembly { Name = "Kept.Helper", Key = TestKeys.VendorKey })
             .Add("lib/net48", new FixtureAssembly { Name = "Signed.Helper" })
             .Write(Work);

@@ -7,8 +7,8 @@ namespace JIT.NuGetStrongName.Tool.Tests;
 
 /// <summary>
 ///     Assemblies embedded as manifest resources and referenced by name from their host, loaded at run time by the
-///     host (as NAudio.Lame does with LameDLLWrap). .NET Framework binds such a reference by strong name, so the embedded
-///     copies are signed along with their host.
+///     host (as NAudio.Lame does with LameDLLWrap). .NET Framework binds such a reference by strong name, so the
+///     embedded copies are signed along with their host.
 /// </summary>
 [TestFixture]
 public sealed class EmbeddedAssemblyTests : CliTestBase

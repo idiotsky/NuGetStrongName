@@ -44,7 +44,7 @@ public static class CliApp
             Report invalid = new()
                              {
                                  Command = args.Count > 0 ? args[0] : "", Status = "invalid-arguments",
-                                 ToolVersion = ToolVersion
+                                 ToolVersion = ToolVersion,
                              };
             invalid.Errors.Add(ex.Message);
             await stdout.WriteLineAsync(JsonSerializer.Serialize(invalid, m_jsonOptions).AsMemory(), cancellationToken);

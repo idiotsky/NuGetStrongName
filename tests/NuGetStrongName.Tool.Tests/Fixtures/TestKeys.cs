@@ -20,7 +20,9 @@ public static class TestKeys
     /// </summary>
     public static byte[] EnhancedSignatureKey => m_enhancedSignature.Value;
 
-    /// <summary>Signs a hash with an .snk key pair, returning the signature in CAPI (little-endian) byte order.</summary>
+    /// <summary>
+    ///     Signs a hash with an .snk key pair, returning the signature in CAPI (little-endian) byte order.
+    /// </summary>
     public static byte[] SignHash(byte[] snk, byte[] hash, HashAlgorithmName algorithm)
     {
         int bitLength = BinaryPrimitives.ReadInt32LittleEndian(snk.AsSpan(12));
