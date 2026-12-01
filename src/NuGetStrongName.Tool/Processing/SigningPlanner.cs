@@ -14,6 +14,12 @@ public sealed class PackageAsset
     /// <summary>Null for native (non-managed) images.</summary>
     public AssemblyInfo? Info { get; init; }
 
+    /// <summary>For an assembly embedded as a manifest resource: the assembly that embeds it.</summary>
+    public PackageAsset? Host { get; init; }
+
+    /// <summary>For an assembly embedded as a manifest resource: its resource name in <see cref="Host" />.</summary>
+    public string? ResourceName { get; init; }
+
     public string FileName => EntryPath[(Group.Path.Length + 1)..];
 }
 
@@ -151,6 +157,18 @@ public static class SigningPlanner
             }
         }
 
+        // A host carries its embedded assemblies as resources, so signing one of them rewrites the host too.
+        Dictionary<PackageAsset, AssetPlan> planOf = plans.ToDictionary(p => p.Asset);
+        List<AssetPlan> embedded = managed.Where(p => p.Asset.Host is not null).ToList();
+        foreach (AssetPlan plan in embedded.Where(p => p.Action is AssetAction.Sign or AssetAction.Resign))
+        {
+            AssetPlan host = planOf[plan.Asset.Host!];
+            if (host.Action == AssetAction.Preserve)
+            {
+                host.Action = AssetAction.Resign;
+            }
+        }
+
         // Pass 3: an existing identity can only be re-signed with its own key.
         foreach (AssetPlan plan in managed.Where(p => p.Action == AssetAction.Resign ||
                                                       (p.Action == AssetAction.Sign && p.Asset.Info!.HasPublicKey)))
@@ -233,6 +251,16 @@ public static class SigningPlanner
                                                       p.Issues.Count > 0))
         {
             plan.Action = AssetAction.Fail;
+        }
+
+        foreach (AssetPlan plan in embedded.Where(p => p.Action == AssetAction.Fail))
+        {
+            AssetPlan host = planOf[plan.Asset.Host!];
+            if (host.Action is AssetAction.Sign or AssetAction.Resign)
+            {
+                host.Action = AssetAction.Fail;
+                host.Issues.Add($"embeds {plan.Asset.EntryPath}, which cannot be signed");
+            }
         }
 
         // InternalsVisibleTo entries of the assemblies being rewritten name each in-package friend by the full public

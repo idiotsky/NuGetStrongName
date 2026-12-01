@@ -8,8 +8,8 @@ namespace JIT.NuGetStrongName.Signing;
 public sealed record RewriteResult(IReadOnlyList<string> ReferencesRewritten, IReadOnlyList<string> Warnings);
 
 /// <summary>
-///     Rewrites assembly references, InternalsVisibleTo friends and type-valued custom attribute arguments,
-///     then strong-name signs the assembly with Mono.Cecil. Assembly versions are never changed.
+///     Rewrites assembly references, InternalsVisibleTo friends, type-valued custom attribute arguments and embedded
+///     assembly resources, then strong-name signs the assembly with Mono.Cecil. Assembly versions are never changed.
 /// </summary>
 public static class AssemblyRewriter
 {
@@ -18,7 +18,8 @@ public static class AssemblyRewriter
         StrongNameKey key,
         IReadOnlyDictionary<string, string> referenceRewrites,
         IReadOnlyDictionary<string, string?> friendKeys,
-        IEnumerable<string> searchDirectories)
+        IEnumerable<string> searchDirectories,
+        IReadOnlyDictionary<string, string> resourceReplacements)
     {
         var warnings = new List<string>();
         var rewritten = new List<string>();
@@ -69,6 +70,17 @@ public static class AssemblyRewriter
         }
 
         RewriteInternalsVisibleTo(assembly, key, friendKeys);
+
+        // Embedded resources replaced by their rewritten content (assemblies embedded in this one), name → file.
+        for (var i = 0; i < module.Resources.Count; i++)
+        {
+            if (module.Resources[i] is EmbeddedResource resource &&
+                resourceReplacements.TryGetValue(resource.Name, out string? replacement))
+            {
+                module.Resources[i] = new EmbeddedResource(resource.Name, resource.Attributes,
+                    File.ReadAllBytes(replacement));
+            }
+        }
 
         assembly.Name.PublicKey = key.PublicKey;
         assembly.Name.HasPublicKey = true;

@@ -23,7 +23,7 @@ public sealed class PackageCommands(Action<string> diagnostics)
         string nuspecPath = archive.NuspecEntry.FullPath;
         (report.PackageId, report.Version) = ManifestEditor.ReadIdentity(nuspecPath);
 
-        List<PackageAsset> assets = PackageVerifier.CollectAssets(archive);
+        List<PackageAsset> assets = PackageVerifier.CollectAssets(archive, workspace.Directory("embedded"));
         Dictionary<string, string> assemblyMappings = options.AssemblyMappings;
         SigningPlan precheck = SigningPlanner.Plan(assets, null, assemblyMappings);
         IReadOnlyList<DependencyChange> dependencyChanges =
@@ -105,20 +105,24 @@ public sealed class PackageCommands(Action<string> diagnostics)
         }
 
         var results = new Dictionary<AssetPlan, RewriteResult>();
-        foreach (AssetPlan assetPlan in plan.Assets.Where(p => p.Action is AssetAction.Sign or AssetAction.Resign))
+        List<AssetPlan> rewrites = plan.Assets.Where(p => p.Action is AssetAction.Sign or AssetAction.Resign).ToList();
+        // Embedded assemblies first: their host embeds the rewritten bytes.
+        foreach (AssetPlan assetPlan in rewrites.OrderBy(p => p.Asset.Host is null))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            string directory = Path.GetDirectoryName(assetPlan.Asset.FullPath)!;
+            string directory = Path.GetDirectoryName((assetPlan.Asset.Host ?? assetPlan.Asset).FullPath)!;
             var searchDirectories = new List<string> { directory };
             if (assetPlan.Asset.Group.CompanionLibPath is { } lib && Directory.Exists(Path.Combine(archive.Root, lib)))
             {
                 searchDirectories.Add(Path.Combine(archive.Root, lib));
             }
 
+            Dictionary<string, string> resourceReplacements = rewrites.Where(p => p.Asset.Host == assetPlan.Asset)
+                .ToDictionary(p => p.Asset.ResourceName!, p => p.Asset.FullPath);
             try
             {
                 results[assetPlan] = AssemblyRewriter.Rewrite(assetPlan.Asset.FullPath, key,
-                    assetPlan.ReferenceRewrites, assetPlan.FriendKeys, searchDirectories);
+                    assetPlan.ReferenceRewrites, assetPlan.FriendKeys, searchDirectories, resourceReplacements);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -143,7 +147,7 @@ public sealed class PackageCommands(Action<string> diagnostics)
 
         // Verify the package exactly as it will be delivered.
         PackageArchive check = PackageArchive.Extract(staged, workspace.Directory("verify"), cancellationToken);
-        List<PackageAsset> checkAssets = PackageVerifier.CollectAssets(check);
+        List<PackageAsset> checkAssets = PackageVerifier.CollectAssets(check, workspace.Directory("verify-embedded"));
         List<VerificationFinding> findings = PackageVerifier.Verify(checkAssets, null);
         foreach (AssetPlan signedAsset in plan.Assets.Where(p => p.Action is AssetAction.Sign or AssetAction.Resign))
         {
@@ -203,7 +207,7 @@ public sealed class PackageCommands(Action<string> diagnostics)
         string input = await AcquireAsync(options, report, workspace, cancellationToken);
         PackageArchive archive = PackageArchive.Extract(input, workspace.Directory("package"), cancellationToken);
         (report.PackageId, report.Version) = ManifestEditor.ReadIdentity(archive.NuspecEntry.FullPath);
-        List<PackageAsset> assets = PackageVerifier.CollectAssets(archive);
+        List<PackageAsset> assets = PackageVerifier.CollectAssets(archive, workspace.Directory("embedded"));
         List<VerificationFinding> findings = PackageVerifier.Verify(assets, options.PublicKeyToken);
         report.PublicKeyToken = options.PublicKeyToken;
         foreach (IGrouping<string, PackageAsset> group in assets.GroupBy(a => a.Group.Path))

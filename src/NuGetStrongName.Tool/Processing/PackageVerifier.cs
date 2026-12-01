@@ -19,7 +19,9 @@ public static class PackageVerifier
 {
     private const string NullPublicKeyToken = "PublicKeyToken=null";
 
-    public static List<PackageAsset> CollectAssets(PackageArchive archive)
+    /// <param name="archive">The extracted package.</param>
+    /// <param name="embeddedDirectory">Where assemblies embedded as resources in a package assembly are extracted to.</param>
+    public static List<PackageAsset> CollectAssets(PackageArchive archive, string embeddedDirectory)
     {
         var assets = new List<PackageAsset>();
         foreach (ArchiveEntry entry in archive.Entries
@@ -31,16 +33,51 @@ public static class PackageVerifier
                 continue;
             }
 
-            assets.Add(new PackageAsset
-                       {
-                           EntryPath = entry.Name,
-                           FullPath = entry.FullPath,
-                           Group = group,
-                           Info = AssemblyInspector.Inspect(entry.FullPath),
-                       });
+            var asset = new PackageAsset
+                        {
+                            EntryPath = entry.Name,
+                            FullPath = entry.FullPath,
+                            Group = group,
+                            Info = AssemblyInspector.Inspect(entry.FullPath),
+                        };
+            assets.Add(asset);
+            if (asset.Info is not null)
+            {
+                assets.AddRange(CollectEmbeddedAssets(asset, embeddedDirectory));
+            }
         }
 
         return assets;
+    }
+
+    /// <summary>
+    ///     Embedded resources that are managed assemblies the host references by name: the host loads them at run time
+    ///     (typically from an AssemblyResolve handler) and .NET Framework binds that reference by strong name. An
+    ///     embedded assembly the host does not reference is only ever loaded from its bytes, so it is left alone.
+    /// </summary>
+    private static IEnumerable<PackageAsset> CollectEmbeddedAssets(PackageAsset host, string embeddedDirectory)
+    {
+        foreach ((string name, byte[] content) in AssemblyInspector.ReadEmbeddedResources(host.FullPath))
+        {
+            AssemblyInfo? info = AssemblyInspector.Inspect(new MemoryStream(content));
+            if (info is null || !host.Info!.References.Any(r => r.Name.EqualsIgnoreCase(info.Name)))
+            {
+                continue;
+            }
+
+            // Resource names come from the package, so they never become file names.
+            string path = Path.Combine(embeddedDirectory, $"{Guid.NewGuid():N}.dll");
+            File.WriteAllBytes(path, content);
+            yield return new PackageAsset
+                         {
+                             EntryPath = $"{host.EntryPath}!{name}",
+                             FullPath = path,
+                             Group = host.Group,
+                             Info = info,
+                             Host = host,
+                             ResourceName = name,
+                         };
+        }
     }
 
     public static List<VerificationFinding> Verify(IReadOnlyList<PackageAsset> assets, string? requiredToken)

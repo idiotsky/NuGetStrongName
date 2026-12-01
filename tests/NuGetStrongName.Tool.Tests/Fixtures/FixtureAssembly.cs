@@ -32,6 +32,9 @@ public sealed class FixtureAssembly
 
     public bool ReferenceAssembly { get; init; }
 
+    /// <summary>Manifest resources embedded in the assembly: resource name → content.</summary>
+    public Dictionary<string, byte[]> EmbeddedResources { get; init; } = [];
+
     public bool PortablePdb { get; init; }
 
     /// <summary>Clears the ILOnly flag, as for a C++/CLI mixed-mode image.</summary>
@@ -133,6 +136,11 @@ public sealed class FixtureAssembly
                     module, corlib);
                 assembly.CustomAttributes.Add(new CustomAttribute(
                     new MethodReference(".ctor", module.TypeSystem.Void, attrType) { HasThis = true }));
+            }
+
+            foreach ((string resourceName, byte[] content) in EmbeddedResources)
+            {
+                module.Resources.Add(new EmbeddedResource(resourceName, ManifestResourceAttributes.Public, content));
             }
 
             string path = Path.Combine(dir, $"{Name}.dll");
