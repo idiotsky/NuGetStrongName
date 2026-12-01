@@ -5,3 +5,53 @@ max_line_length = off
 ij_markdown_wrap_text_if_long = false
 ij_markdown_wrap_text_inside_blockquotes = false
 ij_markdown_keep_line_breaks_inside_text_blocks = true
+
+[*.cs]
+max_line_length = 120
+
+# Naming. Roslyn applies the most specific matching rule, so const fields are PascalCase, not m_camelCase.
+dotnet_diagnostic.IDE1006.severity = warning
+
+dotnet_naming_rule.constants_are_pascal_case.symbols = constant_fields
+dotnet_naming_rule.constants_are_pascal_case.style = pascal_case
+dotnet_naming_rule.constants_are_pascal_case.severity = warning
+
+dotnet_naming_rule.private_fields_are_m_camel_case.symbols = private_fields
+dotnet_naming_rule.private_fields_are_m_camel_case.style = m_camel_case
+dotnet_naming_rule.private_fields_are_m_camel_case.severity = warning
+
+dotnet_naming_rule.non_private_fields_are_pascal_case.symbols = non_private_fields
+dotnet_naming_rule.non_private_fields_are_pascal_case.style = pascal_case
+dotnet_naming_rule.non_private_fields_are_pascal_case.severity = warning
+
+dotnet_naming_rule.local_constants_are_camel_case.symbols = local_constants
+dotnet_naming_rule.local_constants_are_camel_case.style = camel_case
+dotnet_naming_rule.local_constants_are_camel_case.severity = warning
+
+dotnet_naming_symbols.constant_fields.applicable_kinds = field
+dotnet_naming_symbols.constant_fields.applicable_accessibilities = *
+dotnet_naming_symbols.constant_fields.required_modifiers = const
+
+dotnet_naming_symbols.private_fields.applicable_kinds = field
+dotnet_naming_symbols.private_fields.applicable_accessibilities = private, protected, private_protected
+
+dotnet_naming_symbols.non_private_fields.applicable_kinds = field
+dotnet_naming_symbols.non_private_fields.applicable_accessibilities = public, internal, protected_internal
+
+dotnet_naming_symbols.local_constants.applicable_kinds = local
+dotnet_naming_symbols.local_constants.required_modifiers = const
+
+dotnet_naming_style.pascal_case.capitalization = pascal_case
+
+dotnet_naming_style.camel_case.capitalization = camel_case
+
+dotnet_naming_style.m_camel_case.required_prefix = m_
+dotnet_naming_style.m_camel_case.capitalization = camel_case
+
+# Object creation: write the type once and use target-typed new, `List<string> names = new();`, never
+# `var names = new List<string>();` or `List<string> names = new List<string>();`. Suggestion until the existing
+# code is updated; then raise both to warning so the build enforces them.
+csharp_style_implicit_object_creation_when_type_is_apparent = true
+csharp_style_var_when_type_is_apparent = false
+dotnet_diagnostic.IDE0090.severity = suggestion
+dotnet_diagnostic.IDE0008.severity = suggestion
