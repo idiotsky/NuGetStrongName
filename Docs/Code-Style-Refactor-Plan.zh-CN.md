@@ -29,7 +29,7 @@ Delivery: 每个切片都需要验收检查和一次记录在案的 diff 审查�
 
 | # | 成果                                                   | 状态        | 依赖    |
 |---|--------------------------------------------------------|-------------|---------|
-| 1 | 全部使用显式类型和 target-typed `new`，由构建强制执行  | in progress | 无      |
+| 1 | 全部使用显式类型和 target-typed `new`，由构建强制执行  | done        | 无      |
 | 2 | 每行 C# 都不超过 120 个字符，由单元测试强制执行        | pending     | Slice 1 |
 
 ### 切片 1 — 显式类型与 Target-Typed New
@@ -44,8 +44,8 @@ Delivery: 每个切片都需要验收检查和一次记录在案的 diff 审查�
     - Given 此改动，When 在 Windows 上运行 `dotnet run tests/Compatibility/run.cs`，Then 和以前一样通过。
     - Given 此 diff，When 审查，Then 每个 hunk 只改动声明（`var` 改为类型、`new T(...)` 改为 `new(...)`）或被改行的换行。
 - 决策：2026-12-01：规则先以 `suggestion` 级别加入，保证构建通过；本切片在没有违规后再提升级别。`dotnet format` 只作为起点，因为它生成的显式类型可能是完全限定名或很长。2026-12-01：`dotnet format` 把多行对象初始化器的 `{` 移到语句缩进处，而主体留在原位；现有布局是 `{` 对齐 `new`、主体再缩进四列，所以每个这样的块按 `new` 移动的距离整体平移，被推到超过 120 字符的条目在 `=` 后换行。`PackageDownloader` 中的 `AsyncLazy` lambda 保持原布局，只改声明。引用类型的 `out` 声明加 `?`（`Dictionary<...>? enumTypes`），与 `var` 推断的一致，因为不可空写法会报告 CS8600。赋值为字面量或强制转换的局部变量（`int i = 0`、`byte[] x = (byte[])y`）也一并转换，因为 IDE0008 会报告它们。
-- 验证：2026-12-01，Windows 11，SDK 11.0.100，基于 `dd3845f` 加本改动。改动前重新统计：123 处 IDE0008、0 处 IDE0090，与预检发现一致。改动后：IDE0008 和 IDE0090 为 `warning` 时，`dotnet build NuGetStrongName.slnx -c Release --no-incremental` 成功，0 个警告、0 个错误。探针 `src/NuGetStrongName.Tool/StyleProbe.cs` 含字段 `= new List<string>()`、`var a = new List<int>()` 和 `List<int> b = new List<int>()`：`dotnet build src/NuGetStrongName.Tool -c Release -f net10.0` 失败，3 个错误，5,45 和 10,23 处为 IDE0090，9,9 处为 IDE0008；探针已删除。`dotnet test tests/NuGetStrongName.Tool.Tests -c Release`：net10.0 和 net11.0 各 87 通过、0 失败、0 跳过。`dotnet run tests/Compatibility/run.cs`：`COMPAT OK (net10.0, net11.0; Framework consumers run)`，退出码 0。受版本控制的 `.cs` 文件中已没有 `var`。Diff 审查（作者本人，非独立审查）：20 个 `.cs` 文件加 `.editorconfig` 和 `AGENTS.md`；每个 hunk 都只改动声明、重新缩进被改声明的初始化器块，或给被改行换行（`AssemblyRewriter` 的 `TryGetValue` 条件、`FixtureAssembly.WriteEnumAssembly`、`EmbeddedAssemblyTests` 的资源条目）；没有改动任何测试断言。除 `run.cs` 第 241 行外没有被改行超过 120 字符，该行改动前就超长（145），现为 140，由切片 2 换行。尚未运行：Linux 验收。
-- 恢复：在以前计划使用的 Linux 主机上对 net10.0 和 net11.0 运行 `dotnet test tests/NuGetStrongName.Tool.Tests -c Release`，记录结果，并在后续提交中把切片标为 `done`。
+- 验证：2026-12-01，Windows 11，SDK 11.0.100，基于 `dd3845f` 加本改动。改动前重新统计：123 处 IDE0008、0 处 IDE0090，与预检发现一致。改动后：IDE0008 和 IDE0090 为 `warning` 时，`dotnet build NuGetStrongName.slnx -c Release --no-incremental` 成功，0 个警告、0 个错误。探针 `src/NuGetStrongName.Tool/StyleProbe.cs` 含字段 `= new List<string>()`、`var a = new List<int>()` 和 `List<int> b = new List<int>()`：`dotnet build src/NuGetStrongName.Tool -c Release -f net10.0` 失败，3 个错误，5,45 和 10,23 处为 IDE0090，9,9 处为 IDE0008；探针已删除。`dotnet test tests/NuGetStrongName.Tool.Tests -c Release`：net10.0 和 net11.0 各 87 通过、0 失败、0 跳过。`dotnet run tests/Compatibility/run.cs`：`COMPAT OK (net10.0, net11.0; Framework consumers run)`，退出码 0。受版本控制的 `.cs` 文件中已没有 `var`。Diff 审查（作者本人，非独立审查）：20 个 `.cs` 文件加 `.editorconfig` 和 `AGENTS.md`；每个 hunk 都只改动声明、重新缩进被改声明的初始化器块，或给被改行换行（`AssemblyRewriter` 的 `TryGetValue` 条件、`FixtureAssembly.WriteEnumAssembly`、`EmbeddedAssemblyTests` 的资源条目）；没有改动任何测试断言。除 `run.cs` 第 241 行外没有被改行超过 120 字符，该行改动前就超长（145），现为 140，由切片 2 换行。Linux（2026-12-01，用户通过 SSH 访问的远程 Ubuntu 22.04 x64 主机，内核 5.15.0-119；SDK 11.0.100 和运行时 10.0.15、11.0.0 位于 `/root/nsn-compat/dotnet`，`DOTNET_ROOT`、`PATH`、`NUGET_PACKAGES` 和 `DOTNET_MULTILEVEL_LOOKUP=0` 指向该处；`d93e3cb` 的 `git archive` 复制到 `/root/nsn-compat/repo-codestyle`）：`dotnet test tests/NuGetStrongName.Tool.Tests -c Release` 在样式规则为 `warning` 时构建成功，net10.0 和 net11.0 上均为 86 个通过、0 个失败、1 个跳过（`Verifier_matches_sn_exe_on_windows`，仅限 Windows）。
+- 恢复：无。
 - 遗留：若本切片没有处理被改长到超过 120 字符的行，则在切片 2 中处理。
 
 ### 切片 2 — 120 字符行宽
@@ -64,4 +64,4 @@ Delivery: 每个切片都需要验收检查和一次记录在案的 diff 审查�
 
 ## 完成证据
 
-2026-12-01：切片 1 已实现并在 Windows 上验证（见切片 1 的验证）；经用户授权，改动和两种计划译本已在 Linux 验收完成前提交，因此切片仍为 `in progress`。每个切片在状态改为 `done` 之前，必须在两种译本中记录实际检查、审查发现、不可用的前提条件和剩余工作。
+2026-12-01：切片 1 已实现并在 Windows 上验证（见切片 1 的验证）；经用户授权，改动和两种计划译本已在 Linux 验收完成前提交，因此切片当时仍为 `in progress`。2026-12-01：切片 1 的 Linux 验收在两个工具目标框架上通过；所有验收项均已满足，因此切片 1 为 `done`。下一步是切片 2。每个切片在状态改为 `done` 之前，必须在两种译本中记录实际检查、审查发现、不可用的前提条件和剩余工作。
