@@ -12,7 +12,7 @@
 Each GitHub Release `v<version>` contains `NuGetStrongName.Tool.<version>.nupkg` and `SHA256SUMS`.
 
 ```sh
-version=0.2.0
+version=0.3.0
 mkdir -p tool-feed
 curl -fL -o tool-feed/NuGetStrongName.Tool.$version.nupkg \
   https://github.com/<owner>/NuGetStrongName/releases/download/v$version/NuGetStrongName.Tool.$version.nupkg
