@@ -41,11 +41,11 @@ public static class CliApp
         catch (UsageException ex)
         {
             await stderr.WriteLineAsync($"error: {ex.Message}".AsMemory(), cancellationToken);
-            var invalid = new Report
-                          {
-                              Command = args.Count > 0 ? args[0] : "", Status = "invalid-arguments",
-                              ToolVersion = ToolVersion
-                          };
+            Report invalid = new()
+                             {
+                                 Command = args.Count > 0 ? args[0] : "", Status = "invalid-arguments",
+                                 ToolVersion = ToolVersion
+                             };
             invalid.Errors.Add(ex.Message);
             await stdout.WriteLineAsync(JsonSerializer.Serialize(invalid, m_jsonOptions).AsMemory(), cancellationToken);
             return ExitCodes.InvalidArguments;
@@ -61,17 +61,17 @@ public static class CliApp
                 return ExitCodes.Success;
         }
 
-        var report = new Report
-                     {
-                         Command = options.Kind == CommandKind.SignPackage ? "sign-package" : "verify-package",
-                         Status = "failed",
-                         ToolVersion = ToolVersion,
-                     };
+        Report report = new()
+                        {
+                            Command = options.Kind == CommandKind.SignPackage ? "sign-package" : "verify-package",
+                            Status = "failed",
+                            ToolVersion = ToolVersion,
+                        };
 
         int exitCode;
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(options.Timeout);
-        var commands = new PackageCommands(stderr.WriteLine);
+        PackageCommands commands = new(stderr.WriteLine);
         try
         {
             if (options.Kind == CommandKind.SignPackage)

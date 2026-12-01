@@ -21,33 +21,33 @@ public static class AssemblyRewriter
         IEnumerable<string> searchDirectories,
         IReadOnlyDictionary<string, string> resourceReplacements)
     {
-        var warnings = new List<string>();
-        var rewritten = new List<string>();
+        List<string> warnings = new();
+        List<string> rewritten = new();
         SymbolKind symbols = DetectSymbols(path);
         if (symbols == SymbolKind.Native)
         {
             warnings.Add("native (Windows) PDB kept unchanged; it no longer matches the rewritten assembly");
         }
 
-        using var resolver = new ExternalEnumStubResolver();
+        using ExternalEnumStubResolver resolver = new();
         foreach (string dir in searchDirectories.Distinct(StringComparer.OrdinalIgnoreCase))
         {
             resolver.AddSearchDirectory(dir);
         }
 
-        var readerParameters = new ReaderParameters
-                               {
-                                   InMemory = true,
-                                   ReadingMode = ReadingMode.Immediate,
-                                   AssemblyResolver = resolver,
-                                   ReadSymbols = symbols is SymbolKind.Portable or SymbolKind.Embedded,
-                                   SymbolReaderProvider = symbols switch
-                                   {
-                                       SymbolKind.Portable => new PortablePdbReaderProvider(),
-                                       SymbolKind.Embedded => new EmbeddedPortablePdbReaderProvider(),
-                                       _ => null,
-                                   },
-                               };
+        ReaderParameters readerParameters = new()
+                                            {
+                                                InMemory = true,
+                                                ReadingMode = ReadingMode.Immediate,
+                                                AssemblyResolver = resolver,
+                                                ReadSymbols = symbols is SymbolKind.Portable or SymbolKind.Embedded,
+                                                SymbolReaderProvider = symbols switch
+                                                {
+                                                    SymbolKind.Portable => new PortablePdbReaderProvider(),
+                                                    SymbolKind.Embedded => new EmbeddedPortablePdbReaderProvider(),
+                                                    _ => null,
+                                                },
+                                            };
 
         using AssemblyDefinition assembly = AssemblyDefinition.ReadAssembly(path, readerParameters);
         ModuleDefinition module = assembly.MainModule;
@@ -73,7 +73,7 @@ public static class AssemblyRewriter
         RewriteInternalsVisibleTo(assembly, key, friendKeys);
 
         // Embedded resources replaced by their rewritten content (assemblies embedded in this one), name → file.
-        for (var i = 0; i < module.Resources.Count; i++)
+        for (int i = 0; i < module.Resources.Count; i++)
         {
             if (module.Resources[i] is EmbeddedResource resource &&
                 resourceReplacements.TryGetValue(resource.Name, out string? replacement))
@@ -86,18 +86,18 @@ public static class AssemblyRewriter
         assembly.Name.PublicKey = key.PublicKey;
         assembly.Name.HasPublicKey = true;
 
-        var writerParameters = new WriterParameters
-                               {
-                                   StrongNameKeyBlob = key.KeyBlob,
-                                   DeterministicMvid = false,
-                                   WriteSymbols = symbols is SymbolKind.Portable or SymbolKind.Embedded,
-                                   SymbolWriterProvider = symbols switch
-                                   {
-                                       SymbolKind.Portable => new PortablePdbWriterProvider(),
-                                       SymbolKind.Embedded => new EmbeddedPortablePdbWriterProvider(),
-                                       _ => null,
-                                   },
-                               };
+        WriterParameters writerParameters = new()
+                                            {
+                                                StrongNameKeyBlob = key.KeyBlob,
+                                                DeterministicMvid = false,
+                                                WriteSymbols = symbols is SymbolKind.Portable or SymbolKind.Embedded,
+                                                SymbolWriterProvider = symbols switch
+                                                {
+                                                    SymbolKind.Portable => new PortablePdbWriterProvider(),
+                                                    SymbolKind.Embedded => new EmbeddedPortablePdbWriterProvider(),
+                                                    _ => null,
+                                                },
+                                            };
 
         assembly.Write(path, writerParameters);
         return new RewriteResult(rewritten, warnings);
@@ -132,7 +132,7 @@ public static class AssemblyRewriter
 
     private static void DecodeCustomAttributes(AssemblyDefinition assembly, List<string> warnings)
     {
-        var unreadable = 0;
+        int unreadable = 0;
 
         void Visit(ICustomAttributeProvider provider)
         {
@@ -264,13 +264,15 @@ public static class AssemblyRewriter
                 return;
             }
 
-            if (!m_enumTypesByAssembly.TryGetValue(scope.Name, out var enumTypes))
+            if (!m_enumTypesByAssembly.TryGetValue(scope.Name,
+                    out Dictionary<string, (TypeReference Type, Type UnderlyingType)>? enumTypes))
             {
                 m_enumTypesByAssembly[scope.Name] = enumTypes = new Dictionary<string, (TypeReference, Type)>();
             }
 
             Type underlyingType = constant.GetType();
-            if (enumTypes.TryGetValue(type.FullName, out var known) && known.UnderlyingType != underlyingType)
+            if (enumTypes.TryGetValue(type.FullName, out (TypeReference Type, Type UnderlyingType) known) &&
+                known.UnderlyingType != underlyingType)
             {
                 string storedTypeNames = $"{known.UnderlyingType.Name} and {underlyingType.Name}";
                 throw new InvalidOperationException(
@@ -306,7 +308,7 @@ public static class AssemblyRewriter
                 ModuleKind.Dll);
             ModuleDefinition module = stub.MainModule;
             TypeReference enumBaseType = module.ImportReference(typeof(Enum));
-            var stubTypes = new Dictionary<string, TypeDefinition>(StringComparer.Ordinal);
+            Dictionary<string, TypeDefinition> stubTypes = new(StringComparer.Ordinal);
 
             TypeDefinition GetOrAdd(TypeReference type, Type? underlyingType)
             {
@@ -360,7 +362,7 @@ public static class AssemblyRewriter
 
     private static SymbolKind DetectSymbols(string path)
     {
-        using (var pe = new PEReader(File.OpenRead(path)))
+        using (PEReader pe = new(File.OpenRead(path)))
         {
             if (pe.ReadDebugDirectory().Any(e => e.Type == DebugDirectoryEntryType.EmbeddedPortablePdb))
             {

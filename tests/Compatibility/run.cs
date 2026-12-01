@@ -15,9 +15,9 @@ using System.Text.Json;
 
 string compatDir = (string)AppContext.GetData("EntryPointFileDirectoryPath")!;
 string repoDir = Path.GetFullPath(Path.Combine(compatDir, "..", ".."));
-var toolTfms = new List<string>();
+List<string> toolTfms = new();
 string workDir = Path.Combine(repoDir, "artifacts", "compat");
-for (var i = 0; i < args.Length; i++)
+for (int i = 0; i < args.Length; i++)
 {
     switch (args[i])
     {
@@ -55,8 +55,8 @@ if (Directory.Exists(workDir))
 
 string logDir = Path.Combine(workDir, "logs");
 Directory.CreateDirectory(logDir);
-var failures = new List<string>();
-var logIndex = 0;
+List<string> failures = new();
+int logIndex = 0;
 
 Console.WriteLine($"os={RuntimeInformation.OSDescription} arch={RuntimeInformation.OSArchitecture} work={workDir}");
 Run("dotnet", ["--list-sdks"], repoDir, "list-sdks", echo: true);
@@ -219,11 +219,11 @@ void CheckTargetGroup(string toolTfm, string tfm, string inputLib, string output
 
 (Version Version, string Token, bool SignedFlag, Dictionary<string, (Version, string)> References) ReadIdentity(string path)
 {
-    using var pe = new PEReader(File.OpenRead(path));
+    using PEReader pe = new(File.OpenRead(path));
     MetadataReader metadata = pe.GetMetadataReader();
     AssemblyDefinition definition = metadata.GetAssemblyDefinition();
     byte[] publicKey = metadata.GetBlobBytes(definition.PublicKey);
-    var references = new Dictionary<string, (Version, string)>(StringComparer.Ordinal);
+    Dictionary<string, (Version, string)> references = new(StringComparer.Ordinal);
     foreach (AssemblyReferenceHandle handle in metadata.AssemblyReferences)
     {
         AssemblyReference reference = metadata.GetAssemblyReference(handle);
@@ -238,7 +238,7 @@ void CheckTargetGroup(string toolTfm, string tfm, string inputLib, string output
 
 (int Exit, string Log) Run(string file, string[] arguments, string workingDirectory, string name, bool echo = false)
 {
-    var start = new ProcessStartInfo(file) { WorkingDirectory = workingDirectory, RedirectStandardOutput = true, RedirectStandardError = true };
+    ProcessStartInfo start = new(file) { WorkingDirectory = workingDirectory, RedirectStandardOutput = true, RedirectStandardError = true };
     foreach (string argument in arguments)
     {
         start.ArgumentList.Add(argument);
@@ -301,7 +301,7 @@ static string? FindSn()
 static string TokenOf(byte[] snk)
 {
     int modulusLength = BinaryPrimitives.ReadInt32LittleEndian(snk.AsSpan(12)) / 8;
-    var publicKey = new byte[12 + 20 + modulusLength];
+    byte[] publicKey = new byte[12 + 20 + modulusLength];
     BinaryPrimitives.WriteUInt32LittleEndian(publicKey, 0x00002400); // CALG_RSA_SIGN
     BinaryPrimitives.WriteUInt32LittleEndian(publicKey.AsSpan(4), 0x00008004); // CALG_SHA1
     BinaryPrimitives.WriteInt32LittleEndian(publicKey.AsSpan(8), 20 + modulusLength);
@@ -322,13 +322,13 @@ static string TokenOfPublicKey(byte[] publicKey)
 // A throw-away 2048-bit CAPI PRIVATEKEYBLOB (.snk); kept only in the work directory.
 static byte[] CreateSnk()
 {
-    using var rsa = RSA.Create(2048);
+    using RSA rsa = RSA.Create(2048);
     RSAParameters p = rsa.ExportParameters(true);
-    var blob = new List<byte> { 0x07, 0x02, 0, 0 };
+    List<byte> blob = new() { 0x07, 0x02, 0, 0 };
     blob.AddRange(BitConverter.GetBytes(0x00002400)); // CALG_RSA_SIGN
     blob.AddRange(BitConverter.GetBytes(0x32415352)); // RSA2
     blob.AddRange(BitConverter.GetBytes(2048));
-    var exponent = new byte[4];
+    byte[] exponent = new byte[4];
     p.Exponent!.CopyTo(exponent, 4 - p.Exponent.Length);
     blob.AddRange(exponent.Reverse());
     foreach (byte[] part in new[] { p.Modulus!, p.P!, p.Q!, p.DP!, p.DQ!, p.InverseQ!, p.D! })

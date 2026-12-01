@@ -142,7 +142,7 @@ public static class StrongNameIdentity
         Array.Reverse(signature);
         try
         {
-            using var rsa = RSA.Create();
+            using RSA rsa = RSA.Create();
             rsa.ImportParameters(rsaPublicKey);
             return rsa.VerifyHash(hash, signature, algorithm, RSASignaturePadding.Pkcs1);
         }
@@ -156,7 +156,7 @@ public static class StrongNameIdentity
     /// <returns>null when the image has no signature slot or is truncated.</returns>
     public static byte[]? ComputeSigningHash(byte[] image, HashAlgorithmName algorithm)
     {
-        using var peReader = new PEReader(new MemoryStream(image));
+        using PEReader peReader = new(new MemoryStream(image));
         DirectoryEntry signatureDirectory = peReader.PEHeaders.CorHeader!.StrongNameSignatureDirectory;
         return signatureDirectory.Size > 0 &&
                peReader.PEHeaders.TryGetDirectoryOffset(signatureDirectory, out int signatureOffset)
@@ -181,7 +181,7 @@ public static class StrongNameIdentity
             return null;
         }
 
-        using var hash = IncrementalHash.CreateHash(algorithm);
+        using IncrementalHash hash = IncrementalHash.CreateHash(algorithm);
 
         byte[] headerBytes = image[..headersEnd].ToArray();
         headerBytes.AsSpan(optionalHeaderStart + 64, 4).Clear(); // CheckSum

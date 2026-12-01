@@ -17,7 +17,7 @@ public sealed class PackageCommands(Action<string> diagnostics)
 {
     public async Task SignAsync(CommandOptions options, Report report, CancellationToken cancellationToken)
     {
-        using var workspace = Workspace.Create();
+        using Workspace workspace = Workspace.Create();
         string input = await AcquireAsync(options, report, workspace, cancellationToken);
         PackageArchive archive = PackageArchive.Extract(input, workspace.Directory("package"), cancellationToken);
         string nuspecPath = archive.NuspecEntry.FullPath;
@@ -40,7 +40,7 @@ public sealed class PackageCommands(Action<string> diagnostics)
         }
 
         // Signing work is required: now (and only now) the signing inputs are mandatory.
-        var missing = new List<string>();
+        List<string> missing = new();
         if (options.KeyFile is null)
         {
             missing.Add("--key-file");
@@ -104,14 +104,14 @@ public sealed class PackageCommands(Action<string> diagnostics)
             report.Warnings.Add("NuGet package signature (.signature.p7s) removed: repacking invalidates it");
         }
 
-        var results = new Dictionary<AssetPlan, RewriteResult>();
+        Dictionary<AssetPlan, RewriteResult> results = new();
         List<AssetPlan> rewrites = plan.Assets.Where(p => p.Action is AssetAction.Sign or AssetAction.Resign).ToList();
         // Embedded assemblies first: their host embeds the rewritten bytes.
         foreach (AssetPlan assetPlan in rewrites.OrderBy(p => p.Asset.Host is null))
         {
             cancellationToken.ThrowIfCancellationRequested();
             string directory = Path.GetDirectoryName((assetPlan.Asset.Host ?? assetPlan.Asset).FullPath)!;
-            var searchDirectories = new List<string> { directory };
+            List<string> searchDirectories = new() { directory };
             if (assetPlan.Asset.Group.CompanionLibPath is { } lib && Directory.Exists(Path.Combine(archive.Root, lib)))
             {
                 searchDirectories.Add(Path.Combine(archive.Root, lib));
@@ -203,7 +203,7 @@ public sealed class PackageCommands(Action<string> diagnostics)
 
     public async Task VerifyAsync(CommandOptions options, Report report, CancellationToken cancellationToken)
     {
-        using var workspace = Workspace.Create();
+        using Workspace workspace = Workspace.Create();
         string input = await AcquireAsync(options, report, workspace, cancellationToken);
         PackageArchive archive = PackageArchive.Extract(input, workspace.Directory("package"), cancellationToken);
         (report.PackageId, report.Version) = ManifestEditor.ReadIdentity(archive.NuspecEntry.FullPath);
@@ -212,7 +212,7 @@ public sealed class PackageCommands(Action<string> diagnostics)
         report.PublicKeyToken = options.PublicKeyToken;
         foreach (IGrouping<string, PackageAsset> group in assets.GroupBy(a => a.Group.Path))
         {
-            var groupReport = new AssetGroupReport { Path = group.Key };
+            AssetGroupReport groupReport = new() { Path = group.Key };
             foreach (PackageAsset asset in group)
             {
                 AssemblyReport assemblyReport = DescribeAsset(asset, asset.Info is null
@@ -253,7 +253,7 @@ public sealed class PackageCommands(Action<string> diagnostics)
         }
         else
         {
-            var request = new DownloadRequest(options.PackageId!, options.Version!,
+            DownloadRequest request = new(options.PackageId!, options.Version!,
                 Path.GetFullPath(options.RepositoryRoot), options.ConfigFile);
             (path, string source) = await PackageDownloader.DownloadAsync(request, workspace.Directory("download"),
                 diagnostics, cancellationToken);
@@ -270,9 +270,9 @@ public sealed class PackageCommands(Action<string> diagnostics)
 
     private static Dictionary<string, string> RenameManifest(PackageArchive archive, string outputId)
     {
-        var renamed = new Dictionary<string, string>();
+        Dictionary<string, string> renamed = new();
         string oldName = archive.NuspecEntry.Name;
-        var newName = $"{outputId}.nuspec";
+        string newName = $"{outputId}.nuspec";
         if (!oldName.Equals(newName, StringComparison.Ordinal))
         {
             renamed[oldName] = newName;
@@ -299,7 +299,7 @@ public sealed class PackageCommands(Action<string> diagnostics)
         report.AssetGroups.Clear();
         foreach (IGrouping<string, AssetPlan> group in plan.Assets.GroupBy(p => p.Asset.Group.Path))
         {
-            var groupReport = new AssetGroupReport { Path = group.Key };
+            AssetGroupReport groupReport = new() { Path = group.Key };
             foreach (AssetPlan assetPlan in group)
             {
                 string outcome = assetPlan.Action switch

@@ -15,7 +15,7 @@ public sealed class SignPackageTests : CliTestBase
 
     private string BuildMutualPackage(Action<FixturePackage>? customize = null)
     {
-        var package = new FixturePackage { Id = "Vendor.Sdk", Version = "2.0.0", WithPackageSignature = true };
+        FixturePackage package = new() { Id = "Vendor.Sdk", Version = "2.0.0", WithPackageSignature = true };
         foreach (string tfm in m_frameworks)
         {
             // Core <-> Data form a cycle; Service depends on both; IVT and typeof() point into the set.
@@ -154,7 +154,7 @@ public sealed class SignPackageTests : CliTestBase
     public async Task Already_strong_named_package_is_a_no_op_without_key_or_output()
     {
         string vendorToken = TokenOf(TestKeys.VendorKey);
-        var package = new FixturePackage { Id = "Signed.Vendor", Version = "3.1.0" };
+        FixturePackage package = new() { Id = "Signed.Vendor", Version = "3.1.0" };
         foreach (string tfm in m_frameworks)
         {
             package.Add($"lib/{tfm}",
@@ -335,12 +335,12 @@ public sealed class SignPackageTests : CliTestBase
 
         Assert.That(result.ExitCode, Is.EqualTo(0), result.ToString());
         Dictionary<string, byte[]> entries = ReadEntries(result.Json.GetProperty("outputPath").GetString()!);
-        using var pe = new PEReader(new MemoryStream(entries["lib/netstandard2.0/WithPdb.dll"]));
+        using PEReader pe = new(new MemoryStream(entries["lib/netstandard2.0/WithPdb.dll"]));
         DebugDirectoryEntry cvEntry = pe.ReadDebugDirectory().First(e => e.Type == DebugDirectoryEntryType.CodeView);
         CodeViewDebugDirectoryData codeView = pe.ReadCodeViewDebugDirectoryData(cvEntry);
         using MetadataReaderProvider pdb = MetadataReaderProvider.FromPortablePdbStream(
             new MemoryStream(entries["lib/netstandard2.0/WithPdb.pdb"]));
-        var pdbId = new BlobContentId(pdb.GetMetadataReader().DebugMetadataHeader!.Id);
+        BlobContentId pdbId = new(pdb.GetMetadataReader().DebugMetadataHeader!.Id);
         Assert.That(pdbId.Guid, Is.EqualTo(codeView.Guid));
         Assert.That(pdbId.Stamp, Is.EqualTo(cvEntry.Stamp));
         Assert.That(codeView.Age, Is.EqualTo(1));
@@ -374,7 +374,7 @@ public sealed class SignPackageTests : CliTestBase
 
     private static List<string> AttributeBlobs(byte[] image)
     {
-        using var pe = new PEReader(new MemoryStream(image));
+        using PEReader pe = new(new MemoryStream(image));
         MetadataReader md = pe.GetMetadataReader();
         return md.CustomAttributes.Select(h => Encoding.UTF8.GetString(md.GetBlobBytes(md.GetCustomAttribute(h).Value)))
             .ToList();

@@ -42,8 +42,8 @@ public sealed class PackageArchive
     public static PackageArchive Extract(string packagePath, string root, CancellationToken cancellationToken = default)
     {
         Directory.CreateDirectory(root);
-        var fullRoot = $"{Path.GetFullPath(root)}{Path.DirectorySeparatorChar}";
-        var entries = new List<ArchiveEntry>();
+        string fullRoot = $"{Path.GetFullPath(root)}{Path.DirectorySeparatorChar}";
+        List<ArchiveEntry> entries = new();
         using ZipArchive zip = ZipFile.OpenRead(packagePath);
         if (zip.Entries.Count > MaxEntries)
         {
@@ -55,7 +55,7 @@ public sealed class PackageArchive
             throw new InvalidDataException($"The package expands beyond {MaxExtractedBytes} bytes.");
         }
 
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> seen = new(StringComparer.OrdinalIgnoreCase);
         foreach (ZipArchiveEntry entry in zip.Entries)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -114,8 +114,8 @@ public sealed class PackageArchive
     /// <summary>Writes a new package from the workspace, preserving entry order and timestamps, without the package signature.</summary>
     public void WritePackage(string destination, IReadOnlyDictionary<string, string> renamedEntries)
     {
-        using var stream = new FileStream(destination, FileMode.CreateNew, FileAccess.Write);
-        using var zip = new ZipArchive(stream, ZipArchiveMode.Create);
+        using FileStream stream = new(destination, FileMode.CreateNew, FileAccess.Write);
+        using ZipArchive zip = new(stream, ZipArchiveMode.Create);
         foreach (ArchiveEntry entry in Entries)
         {
             if (entry.Name.EqualsIgnoreCase(PackageSignatureEntry))
@@ -188,10 +188,10 @@ public static class ManifestEditor
     private static List<DependencyChange> MapDependencies(XElement metadata,
         IReadOnlyDictionary<string, PackageDependencyMapping> mappings)
     {
-        var changes = new List<DependencyChange>();
+        List<DependencyChange> changes = new();
         foreach (XElement dependency in metadata.Descendants().Where(e => e.Name.LocalName == "dependency"))
         {
-            var id = (string?)dependency.Attribute("id");
+            string? id = (string?)dependency.Attribute("id");
             if (id is null || !mappings.TryGetValue(id, out PackageDependencyMapping? mapping))
             {
                 continue;
@@ -245,19 +245,19 @@ public static class ManifestEditor
             .Contains("\r\n", StringComparison.Ordinal)
             ? "\r\n"
             : "\n";
-        var settings = new XmlWriterSettings
-                       {
-                           Indent = false,
-                           NewLineChars = newLine,
-                           NewLineHandling = NewLineHandling.Replace,
-                           Encoding = encoding,
-                           OmitXmlDeclaration = doc.Declaration is null,
-                       };
+        XmlWriterSettings settings = new()
+                                     {
+                                         Indent = false,
+                                         NewLineChars = newLine,
+                                         NewLineHandling = NewLineHandling.Replace,
+                                         Encoding = encoding,
+                                         OmitXmlDeclaration = doc.Declaration is null,
+                                     };
 
         // The original BOM bytes are copied as they are; the encoding itself never writes one.
-        var buffer = new MemoryStream();
+        MemoryStream buffer = new();
         buffer.Write(original, 0, bomLength);
-        using (var writer = XmlWriter.Create(buffer, settings))
+        using (XmlWriter writer = XmlWriter.Create(buffer, settings))
         {
             doc.Save(writer);
         }
@@ -311,7 +311,7 @@ public static class ManifestEditor
     /// <summary>Loads package XML without DTD processing (no entity-expansion attacks).</summary>
     private static XDocument LoadXml(string path, LoadOptions options)
     {
-        using var reader = XmlReader.Create(path,
+        using XmlReader reader = XmlReader.Create(path,
             new XmlReaderSettings
             {
                 DtdProcessing = DtdProcessing.Prohibit,

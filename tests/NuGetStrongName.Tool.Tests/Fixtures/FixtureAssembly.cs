@@ -86,23 +86,23 @@ public sealed class FixtureAssembly
         Directory.CreateDirectory(dir);
         try
         {
-            var name = new AssemblyNameDefinition(Name, Version) { Culture = Culture ?? "" };
+            AssemblyNameDefinition name = new(Name, Version) { Culture = Culture ?? "" };
             // Cecil resolves a constant's enum type when writing it, so the enum assembly is written here first.
-            using var resolver = new DefaultAssemblyResolver();
+            using DefaultAssemblyResolver resolver = new();
             resolver.AddSearchDirectory(dir);
             if (EnumConstantsFrom is not null)
             {
                 WriteEnumAssembly(EnumConstantsFrom, Version, Path.Combine(dir, $"{EnumConstantsFrom}.dll"));
             }
 
-            using var assembly = AssemblyDefinition.CreateAssembly(name, Name,
+            using AssemblyDefinition assembly = AssemblyDefinition.CreateAssembly(name, Name,
                 new ModuleParameters { Kind = ModuleKind.Dll, AssemblyResolver = resolver });
             ModuleDefinition module = assembly.MainModule;
-            var marker = new TypeDefinition(Name, "Marker", TypeAttributes.Public | TypeAttributes.Class,
+            TypeDefinition marker = new(Name, "Marker", TypeAttributes.Public | TypeAttributes.Class,
                 module.TypeSystem.Object);
             module.Types.Add(marker);
 
-            var ctor = new MethodDefinition(".ctor",
+            MethodDefinition ctor = new(".ctor",
                 MethodAttributes.Public | MethodAttributes.HideBySig | MethodAttributes.SpecialName |
                 MethodAttributes.RTSpecialName,
                 module.TypeSystem.Void);
@@ -114,11 +114,11 @@ public sealed class FixtureAssembly
             il.Emit(OpCodes.Ret);
             marker.Methods.Add(ctor);
 
-            var references = new Dictionary<string, AssemblyNameReference>();
+            Dictionary<string, AssemblyNameReference> references = new();
             foreach (string spec in References)
             {
                 string[] parts = spec.Split('=');
-                var reference = new AssemblyNameReference(parts[0], Version);
+                AssemblyNameReference reference = new(parts[0], Version);
                 if (parts.Length == 2)
                 {
                     reference.PublicKeyToken = Convert.FromHexString(parts[1]);
@@ -128,12 +128,12 @@ public sealed class FixtureAssembly
                 references[parts[0]] = reference;
 
                 // Use the reference so it is meaningful metadata, like a compiler would.
-                var foreign = new TypeReference(parts[0], "Marker", module, reference);
+                TypeReference foreign = new(parts[0], "Marker", module, reference);
                 marker.Fields.Add(new FieldDefinition($"f{parts[0].Replace(".", "")}", FieldAttributes.Public,
                     foreign));
             }
 
-            var corlib = (AssemblyNameReference)module.TypeSystem.CoreLibrary;
+            AssemblyNameReference corlib = (AssemblyNameReference)module.TypeSystem.CoreLibrary;
             foreach (string friend in InternalsVisibleTo)
             {
                 AddAttribute(module, corlib, "System.Runtime.CompilerServices", "InternalsVisibleToAttribute",
@@ -142,12 +142,12 @@ public sealed class FixtureAssembly
 
             if (TypeArgumentFrom is not null)
             {
-                var typeType = new TypeReference("System", "Type", module, corlib);
-                var target = new TypeReference(TypeArgumentFrom, "Marker", module, references[TypeArgumentFrom]);
-                var attrType = new TypeReference("System.ComponentModel", "TypeConverterAttribute", module, corlib);
-                var attrCtor = new MethodReference(".ctor", module.TypeSystem.Void, attrType) { HasThis = true };
+                TypeReference typeType = new("System", "Type", module, corlib);
+                TypeReference target = new(TypeArgumentFrom, "Marker", module, references[TypeArgumentFrom]);
+                TypeReference attrType = new("System.ComponentModel", "TypeConverterAttribute", module, corlib);
+                MethodReference attrCtor = new(".ctor", module.TypeSystem.Void, attrType) { HasThis = true };
                 attrCtor.Parameters.Add(new ParameterDefinition(typeType));
-                var attribute = new CustomAttribute(attrCtor);
+                CustomAttribute attribute = new(attrCtor);
                 attribute.ConstructorArguments.Add(new CustomAttributeArgument(typeType, target));
                 marker.CustomAttributes.Add(attribute);
             }
@@ -159,7 +159,7 @@ public sealed class FixtureAssembly
 
             if (ReferenceAssembly)
             {
-                var attrType = new TypeReference("System.Runtime.CompilerServices", "ReferenceAssemblyAttribute",
+                TypeReference attrType = new("System.Runtime.CompilerServices", "ReferenceAssemblyAttribute",
                     module, corlib);
                 assembly.CustomAttributes.Add(new CustomAttribute(
                     new MethodReference(".ctor", module.TypeSystem.Void, attrType) { HasThis = true }));
@@ -171,7 +171,7 @@ public sealed class FixtureAssembly
             }
 
             string path = Path.Combine(dir, $"{Name}.dll");
-            var parameters = new WriterParameters();
+            WriterParameters parameters = new();
             if (PortablePdb)
             {
                 parameters.WriteSymbols = true;
@@ -201,7 +201,7 @@ public sealed class FixtureAssembly
                 // Cecil refuses to write mixed-mode images,
                 // so clear COMIMAGE_FLAGS_ILONLY in the CLI header afterward.
                 int corHeader;
-                using (var pe = new PEReader(new MemoryStream(image)))
+                using (PEReader pe = new(new MemoryStream(image)))
                 {
                     corHeader = pe.PEHeaders.CorHeaderStartOffset;
                 }
@@ -235,7 +235,7 @@ public sealed class FixtureAssembly
     private static byte[] AppendAuthenticode(byte[] image)
     {
         int directoryOffset;
-        using (var pe = new PEReader(new MemoryStream(image)))
+        using (PEReader pe = new(new MemoryStream(image)))
         {
             bool pe32Plus = pe.PEHeaders.PEHeader!.Magic == PEMagic.PE32Plus;
             directoryOffset = pe.PEHeaders.PEHeaderStartOffset + (pe32Plus ? 112 : 96) + 4 * 8;
@@ -244,7 +244,7 @@ public sealed class FixtureAssembly
         int start = (image.Length + 7) & ~7;
         byte[] certificate = [.. "dummy PKCS#7 signed data"u8];
         int length = 8 + certificate.Length;
-        var result = new byte[start + ((length + 7) & ~7)];
+        byte[] result = new byte[start + ((length + 7) & ~7)];
         image.CopyTo(result, 0);
         BinaryPrimitives.WriteInt32LittleEndian(result.AsSpan(start), length);
         BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(start + 4), 0x0200); // WIN_CERT_REVISION_2_0
@@ -278,11 +278,11 @@ public sealed class FixtureAssembly
             countersignature[0] ^= 0xFF;
         }
 
-        var attrType = new TypeReference("System.Reflection", "AssemblySignatureKeyAttribute", module, corlib);
-        var ctor = new MethodReference(".ctor", module.TypeSystem.Void, attrType) { HasThis = true };
+        TypeReference attrType = new("System.Reflection", "AssemblySignatureKeyAttribute", module, corlib);
+        MethodReference ctor = new(".ctor", module.TypeSystem.Void, attrType) { HasThis = true };
         ctor.Parameters.Add(new ParameterDefinition(module.TypeSystem.String));
         ctor.Parameters.Add(new ParameterDefinition(module.TypeSystem.String));
-        var attribute = new CustomAttribute(ctor);
+        CustomAttribute attribute = new(ctor);
         attribute.ConstructorArguments.Add(new CustomAttributeArgument(module.TypeSystem.String,
             Convert.ToHexStringLower(signaturePublicKey)));
         attribute.ConstructorArguments.Add(new CustomAttributeArgument(module.TypeSystem.String,
@@ -297,7 +297,7 @@ public sealed class FixtureAssembly
     {
         int corHeader;
         int signatureOffset;
-        using (var pe = new PEReader(new MemoryStream(image)))
+        using (PEReader pe = new(new MemoryStream(image)))
         {
             corHeader = pe.PEHeaders.CorHeaderStartOffset;
             pe.PEHeaders.TryGetDirectoryOffset(pe.PEHeaders.CorHeader!.StrongNameSignatureDirectory,
@@ -313,10 +313,10 @@ public sealed class FixtureAssembly
     private static void AddAttribute(ModuleDefinition module, IMetadataScope scope, string ns, string type,
         TypeReference argType, object value)
     {
-        var attrType = new TypeReference(ns, type, module, scope);
-        var ctor = new MethodReference(".ctor", module.TypeSystem.Void, attrType) { HasThis = true };
+        TypeReference attrType = new(ns, type, module, scope);
+        MethodReference ctor = new(".ctor", module.TypeSystem.Void, attrType) { HasThis = true };
         ctor.Parameters.Add(new ParameterDefinition(argType));
-        var attribute = new CustomAttribute(ctor);
+        CustomAttribute attribute = new(ctor);
         attribute.ConstructorArguments.Add(new CustomAttributeArgument(argType, value));
         module.Assembly.CustomAttributes.Add(attribute);
     }
@@ -327,14 +327,14 @@ public sealed class FixtureAssembly
     /// </summary>
     private static void WriteEnumAssembly(string name, Version version, string path)
     {
-        using var assembly = AssemblyDefinition.CreateAssembly(new AssemblyNameDefinition(name, version), name,
-            ModuleKind.Dll);
+        using AssemblyDefinition assembly = AssemblyDefinition.CreateAssembly(new AssemblyNameDefinition(name, version),
+            name, ModuleKind.Dll);
         ModuleDefinition module = assembly.MainModule;
         TypeReference enumType = new("System", "Enum", module, module.TypeSystem.CoreLibrary);
 
         TypeDefinition Enum(string ns, string typeName, TypeAttributes visibility, TypeReference underlyingType)
         {
-            var type = new TypeDefinition(ns, typeName, visibility | TypeAttributes.Sealed, enumType);
+            TypeDefinition type = new(ns, typeName, visibility | TypeAttributes.Sealed, enumType);
             type.Fields.Add(new FieldDefinition("value__",
                 FieldAttributes.Public | FieldAttributes.SpecialName | FieldAttributes.RTSpecialName,
                 underlyingType));
@@ -343,7 +343,7 @@ public sealed class FixtureAssembly
 
         module.Types.Add(Enum(name, "Level", TypeAttributes.Public, module.TypeSystem.Int32));
         module.Types.Add(Enum(name, "Mode", TypeAttributes.Public, module.TypeSystem.Int16));
-        var outer = new TypeDefinition(name, "Outer", TypeAttributes.Public | TypeAttributes.Class,
+        TypeDefinition outer = new(name, "Outer", TypeAttributes.Public | TypeAttributes.Class,
             module.TypeSystem.Object);
         outer.NestedTypes.Add(Enum("", "Inner", TypeAttributes.NestedPublic, module.TypeSystem.Byte));
         module.Types.Add(outer);
@@ -352,22 +352,22 @@ public sealed class FixtureAssembly
 
     private static void AddEnumConstants(ModuleDefinition module, TypeDefinition marker, AssemblyNameReference scope)
     {
-        var level = new TypeReference(scope.Name, "Level", module, scope, true);
-        var inner = new TypeReference("", "Inner", module, scope, true)
-                    {
-                        DeclaringType = new TypeReference(scope.Name, "Outer", module, scope),
-                    };
+        TypeReference level = new(scope.Name, "Level", module, scope, true);
+        TypeReference inner = new("", "Inner", module, scope, true)
+                              {
+                                  DeclaringType = new TypeReference(scope.Name, "Outer", module, scope),
+                              };
 
-        var configure = new MethodDefinition("Configure",
+        MethodDefinition configure = new("Configure",
             MethodAttributes.Public | MethodAttributes.Static | MethodAttributes.HideBySig, module.TypeSystem.Void);
         configure.Parameters.Add(new ParameterDefinition("level", ParameterAttributes.Optional, level)
                                  { Constant = 2 });
         configure.Parameters.Add(new ParameterDefinition("inner", ParameterAttributes.Optional, inner)
                                  { Constant = (byte)7 });
-        var nullable = new TypeReference("System", "Nullable`1", module, module.TypeSystem.CoreLibrary, true);
+        TypeReference nullable = new("System", "Nullable`1", module, module.TypeSystem.CoreLibrary, true);
         nullable.GenericParameters.Add(new GenericParameter(nullable));
-        var mode = new TypeReference(scope.Name, "Mode", module, scope, true);
-        var nullableMode = new GenericInstanceType(nullable) { GenericArguments = { mode } };
+        TypeReference mode = new(scope.Name, "Mode", module, scope, true);
+        GenericInstanceType nullableMode = new(nullable) { GenericArguments = { mode } };
         configure.Parameters.Add(new ParameterDefinition("mode", ParameterAttributes.Optional, nullableMode)
                                  { Constant = (short)3 });
         configure.Body.GetILProcessor().Emit(OpCodes.Ret);
@@ -382,7 +382,7 @@ public sealed class FixtureAssembly
     {
         // Build a managed image and strip the CLI header data directory, leaving a valid PE that has no metadata.
         byte[] bytes = new FixtureAssembly { Name = "NativeStub" }.Build();
-        var peOffset = BitConverter.ToInt32(bytes, 0x3c);
+        int peOffset = BitConverter.ToInt32(bytes, 0x3c);
         int optionalHeader = peOffset + 24;
         bool isPe32Plus = BitConverter.ToUInt16(bytes, optionalHeader) == 0x20b;
         int cliDirectory = optionalHeader + (isPe32Plus ? 112 : 96) + 14 * 8;

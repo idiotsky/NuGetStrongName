@@ -63,7 +63,7 @@ public sealed class StrongNameKey
             throw new StrongNameException($"'{source}' is not a valid RSA strong-name key pair.");
         }
 
-        var publicKey = new byte[12 + 20 + modulusLength];
+        byte[] publicKey = new byte[12 + 20 + modulusLength];
         Span<byte> span = publicKey.AsSpan();
         BinaryPrimitives.WriteUInt32LittleEndian(span, CalgRsaSign);
         BinaryPrimitives.WriteUInt32LittleEndian(span[4..], CalgSha1);
@@ -79,7 +79,7 @@ public sealed class StrongNameKey
         // Reject blobs whose private part cannot actually sign.
         try
         {
-            using var rsa = RSA.Create();
+            using RSA rsa = RSA.Create();
             rsa.ImportParameters(ToPrivateParameters(blob, bitLength, exponent));
             rsa.SignHash(new byte[20], HashAlgorithmName.SHA1, RSASignaturePadding.Pkcs1);
         }
@@ -95,7 +95,7 @@ public sealed class StrongNameKey
     {
         int modulusLength = bitLength / 8;
         int primeLength = bitLength / 16;
-        var offset = 20;
+        int offset = 20;
 
         byte[] Take(int length)
         {

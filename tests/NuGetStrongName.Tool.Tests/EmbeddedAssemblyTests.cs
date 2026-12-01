@@ -109,10 +109,11 @@ public sealed class EmbeddedAssemblyTests : CliTestBase
     [Test]
     public async Task A_strong_named_host_with_only_unreferenced_embedded_assemblies_is_already_strong_named()
     {
-        var resources = new Dictionary<string, byte[]>
-                        {
-                            [UnreferencedResourceName] = new FixtureAssembly { Name = "Unused" }.Build(),
-                        };
+        Dictionary<string, byte[]> resources =
+            new()
+            {
+                [UnreferencedResourceName] = new FixtureAssembly { Name = "Unused" }.Build(),
+            };
         string input = BuildPackage(new FixtureAssembly
                                     {
                                         Name = "Audio.Lame", Key = TestKeys.VendorKey, EmbeddedResources = resources,

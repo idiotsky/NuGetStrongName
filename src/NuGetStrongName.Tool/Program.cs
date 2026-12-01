@@ -2,7 +2,7 @@ using JIT.NuGetStrongName.Cli;
 
 // Not disposed: the handler can still fire after RunAsync returns, and a CancellationTokenSource without a timer
 // holds nothing that the process exit does not release anyway.
-var cancellation = new CancellationTokenSource();
+CancellationTokenSource cancellation = new();
 Console.CancelKeyPress += (_, e) =>
                           {
                               e.Cancel = true;

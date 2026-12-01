@@ -60,7 +60,7 @@ public sealed class ManifestEditorTests : CliTestBase
     [TestCase(true)]
     public void Utf16_manifest_keeps_its_byte_order_and_bom(bool bigEndian)
     {
-        var utf16 = new UnicodeEncoding(bigEndian, true);
+        UnicodeEncoding utf16 = new(bigEndian, true);
         const string declaration = "<?xml version=\"1.0\" encoding=\"utf-16\"?>";
 
         byte[] output = Rewrite(Encode(utf16, Manifest(declaration, "\r\n", "1.0.0"), true));

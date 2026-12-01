@@ -15,7 +15,7 @@ internal static class Program
         string expectedFramework = args[1];
         Console.WriteLine($"greet={Greeter.Greet()} runtime={Environment.Version}");
 
-        var failures = 0;
+        int failures = 0;
         Assembly api = typeof(Greeter).Assembly;
         AssemblyName coreReference = api.GetReferencedAssemblies().Single(r => r.Name == "Compat.Core");
         Assembly core = Assembly.Load(coreReference);

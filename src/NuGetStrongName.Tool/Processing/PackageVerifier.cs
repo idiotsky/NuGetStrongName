@@ -23,7 +23,7 @@ public static class PackageVerifier
     /// <param name="embeddedDirectory">Where assemblies embedded as resources in a package assembly are extracted to.</param>
     public static List<PackageAsset> CollectAssets(PackageArchive archive, string embeddedDirectory)
     {
-        var assets = new List<PackageAsset>();
+        List<PackageAsset> assets = new();
         foreach (ArchiveEntry entry in archive.Entries
                      .Where(e => !e.IsDirectory && PackageLayout.HasAssemblyExtension(e.Name)))
         {
@@ -33,13 +33,13 @@ public static class PackageVerifier
                 continue;
             }
 
-            var asset = new PackageAsset
-                        {
-                            EntryPath = entry.Name,
-                            FullPath = entry.FullPath,
-                            Group = group,
-                            Info = AssemblyInspector.Inspect(entry.FullPath),
-                        };
+            PackageAsset asset = new()
+                                 {
+                                     EntryPath = entry.Name,
+                                     FullPath = entry.FullPath,
+                                     Group = group,
+                                     Info = AssemblyInspector.Inspect(entry.FullPath),
+                                 };
             assets.Add(asset);
             if (asset.Info is not null)
             {
@@ -82,7 +82,7 @@ public static class PackageVerifier
 
     public static List<VerificationFinding> Verify(IReadOnlyList<PackageAsset> assets, string? requiredToken)
     {
-        var findings = new List<VerificationFinding>();
+        List<VerificationFinding> findings = new();
         List<PackageAsset> managed = assets.Where(a => a.Info is not null).ToList();
         List<PackageAsset> primary = managed.Where(a => !IsSatellite(a)).ToList();
 
@@ -170,9 +170,9 @@ public static class PackageVerifier
 
     private static IEnumerable<string> FindNullTokenTypeNames(string path, IReadOnlySet<string> packageNames)
     {
-        using var pe = new PEReader(File.OpenRead(path));
+        using PEReader pe = new(File.OpenRead(path));
         MetadataReader md = pe.GetMetadataReader();
-        var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> found = new(StringComparer.OrdinalIgnoreCase);
         foreach (CustomAttributeHandle handle in md.CustomAttributes)
         {
             string text = Encoding.UTF8.GetString(md.GetBlobBytes(md.GetCustomAttribute(handle).Value));

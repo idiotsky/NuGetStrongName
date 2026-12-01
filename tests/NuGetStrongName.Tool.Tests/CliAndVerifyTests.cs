@@ -177,12 +177,12 @@ public sealed class DownloadTests : CliTestBase
     [Test]
     public async Task Unresponsive_source_times_out_with_exit_1()
     {
-        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        using TcpListener listener = new(IPAddress.Loopback, 0);
         listener.Start();
-        var accepted = new List<TcpClient>();
+        List<TcpClient> accepted = new();
         Task acceptLoop = AcceptWithoutAnswering(listener, accepted);
         CliResult result;
-        var watch = Stopwatch.StartNew();
+        Stopwatch watch = Stopwatch.StartNew();
         try
         {
             int port = ((IPEndPoint)listener.LocalEndpoint).Port;
@@ -227,7 +227,7 @@ public sealed class StrongNameVerifierTests
     public void Verifier_agrees_with_valid_tampered_and_unsigned_images()
     {
         byte[] signed = new FixtureAssembly { Name = "Verify.Me", Key = TestKeys.SigningKey }.Build();
-        var tampered = (byte[])signed.Clone();
+        byte[] tampered = (byte[])signed.Clone();
         tampered[^20] ^= 0xFF;
 
         Assert.That(AssemblyInspectorFor(signed), Is.EqualTo(SignatureState.Valid));
@@ -243,7 +243,7 @@ public sealed class StrongNameVerifierTests
     public void Verifier_follows_the_hash_algorithm_of_the_key_that_signed_the_file()
     {
         byte[] enhanced = EnhancedAssembly().Build();
-        var tampered = (byte[])enhanced.Clone();
+        byte[] tampered = (byte[])enhanced.Clone();
         tampered[^20] ^= 0xFF;
 
         Assert.That(AssemblyInspectorFor(enhanced), Is.EqualTo(SignatureState.Valid),
@@ -272,7 +272,7 @@ public sealed class StrongNameVerifierTests
         try
         {
             byte[] signed = new FixtureAssembly { Name = "Oracle", Key = TestKeys.SigningKey }.Build();
-            var tampered = (byte[])signed.Clone();
+            byte[] tampered = (byte[])signed.Clone();
             tampered[^20] ^= 0xFF;
             File.WriteAllBytes(Path.Combine(dir, "good.dll"), signed);
             File.WriteAllBytes(Path.Combine(dir, "bad.dll"), tampered);

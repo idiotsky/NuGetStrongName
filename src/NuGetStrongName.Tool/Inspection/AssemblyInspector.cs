@@ -53,7 +53,7 @@ public static class AssemblyInspector
 
     public static AssemblyInfo? Inspect(Stream stream)
     {
-        using var pe = new PEReader(stream, PEStreamOptions.LeaveOpen | PEStreamOptions.PrefetchEntireImage);
+        using PEReader pe = new(stream, PEStreamOptions.LeaveOpen | PEStreamOptions.PrefetchEntireImage);
         CorHeader? corHeader;
         try
         {
@@ -108,9 +108,9 @@ public static class AssemblyInspector
     /// <summary>The manifest resources stored inside the assembly file itself (not linked files or other assemblies).</summary>
     public static List<(string Name, byte[] Content)> ReadEmbeddedResources(string path)
     {
-        using var pe = new PEReader(File.OpenRead(path), PEStreamOptions.PrefetchEntireImage);
+        using PEReader pe = new(File.OpenRead(path), PEStreamOptions.PrefetchEntireImage);
         MetadataReader md = pe.GetMetadataReader();
-        var resources = new List<(string Name, byte[] Content)>();
+        List<(string Name, byte[] Content)> resources = new();
         if (pe.PEHeaders.CorHeader!.ResourcesDirectory.Size == 0)
         {
             return resources;
@@ -150,7 +150,7 @@ public static class AssemblyInspector
 
     private static List<FriendAssembly> ReadInternalsVisibleTo(MetadataReader md)
     {
-        var friends = new List<FriendAssembly>();
+        List<FriendAssembly> friends = new();
         foreach (CustomAttribute attribute in AssemblyAttributes(md, CompilerServicesNamespace,
                      "InternalsVisibleToAttribute"))
         {

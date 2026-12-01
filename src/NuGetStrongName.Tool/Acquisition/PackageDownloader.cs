@@ -30,7 +30,7 @@ public static class PackageDownloader
             throw new ArgumentException($"'{request.Version}' is not a valid NuGet version.");
         }
 
-        var logger = new DiagnosticsLogger(diagnostics);
+        DiagnosticsLogger logger = new(diagnostics);
         ISettings settings;
         try
         {
@@ -46,9 +46,9 @@ public static class PackageDownloader
 
         ConfigureCredentials(logger);
 
-        var sourceProvider = new PackageSourceProvider(settings);
+        PackageSourceProvider sourceProvider = new(settings);
         List<PackageSource> sources = sourceProvider.LoadPackageSources().Where(s => s.IsEnabled).ToList();
-        var mapping = PackageSourceMapping.GetPackageSourceMapping(settings);
+        PackageSourceMapping mapping = PackageSourceMapping.GetPackageSourceMapping(settings);
         if (mapping.IsEnabled)
         {
             IReadOnlyList<string> allowed = mapping.GetConfiguredPackageSources(request.PackageId);
@@ -63,8 +63,8 @@ public static class PackageDownloader
 
         string destination = Path.Combine(destinationDirectory,
             $"{request.PackageId}.{version.ToNormalizedString()}.nupkg");
-        using var cache = new SourceCacheContext { NoCache = true, DirectDownload = true };
-        var failures = new List<string>();
+        using SourceCacheContext cache = new() { NoCache = true, DirectDownload = true };
+        List<string> failures = new();
         foreach (PackageSource source in sources)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -75,7 +75,7 @@ public static class PackageDownloader
                 FindPackageByIdResource resource =
                     await repository.GetResourceAsync<FindPackageByIdResource>(cancellationToken)
                     ?? throw new InvalidOperationException("The source does not support package download.");
-                await using (var stream = new FileStream(destination, FileMode.Create, FileAccess.Write))
+                await using (FileStream stream = new(destination, FileMode.Create, FileAccess.Write))
                 {
                     if (await resource.CopyNupkgToStreamAsync(request.PackageId, version, stream, cache, logger,
                             cancellationToken))
@@ -115,10 +115,10 @@ public static class PackageDownloader
 
         // Credentials stored in nuget.config are applied by NuGet.Protocol per source; plugins
         // (e.g. Azure Artifacts) are discovered here and never allowed to prompt.
-        var providers = new AsyncLazy<IEnumerable<ICredentialProvider>>
+        AsyncLazy<IEnumerable<ICredentialProvider>> providers = new
         (async () =>
          {
-             var builder = new SecurePluginCredentialProviderBuilder(PluginManager.Instance, false, logger);
+             SecurePluginCredentialProviderBuilder builder = new(PluginManager.Instance, false, logger);
              return await builder.BuildAllAsync();
          });
         HttpHandlerResourceV3.CredentialService =

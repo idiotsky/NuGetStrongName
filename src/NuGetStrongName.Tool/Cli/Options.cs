@@ -115,8 +115,8 @@ public static class ArgumentParser
             _ => throw new UsageException($"Unknown command '{args[0]}'. Use --help for usage."),
         };
 
-        var options = new CommandOptions { Kind = kind };
-        for (var i = 1; i < args.Count; i++)
+        CommandOptions options = new() { Kind = kind };
+        for (int i = 1; i < args.Count; i++)
         {
             string arg = args[i];
             if (arg is "--help" or "-h")

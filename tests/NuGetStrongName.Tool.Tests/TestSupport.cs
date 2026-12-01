@@ -77,10 +77,10 @@ public abstract class CliTestBase
 
     protected static async Task<CliResult> RunAsync(params string[] args)
     {
-        var stdout = new StringWriter();
-        var stderr = new StringWriter();
+        StringWriter stdout = new();
+        StringWriter stderr = new();
         int exit = await CliApp.RunAsync(args, stdout, stderr);
-        var text = stdout.ToString();
+        string text = stdout.ToString();
         JsonElement json = default;
         if (text.TrimStart().StartsWith('{'))
         {
@@ -119,7 +119,7 @@ public abstract class CliTestBase
         return zip.Entries.Where(e => !e.FullName.EndsWith('/')).ToDictionary(e => e.FullName, e =>
             {
                 using Stream s = e.Open();
-                using var m = new MemoryStream();
+                using MemoryStream m = new();
                 s.CopyTo(m);
                 return m.ToArray();
             });
