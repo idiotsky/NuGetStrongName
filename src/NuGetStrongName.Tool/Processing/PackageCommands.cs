@@ -40,7 +40,7 @@ public sealed class PackageCommands(Action<string> diagnostics)
         }
 
         // Signing work is required: now (and only now) the signing inputs are mandatory.
-        List<string> missing = new();
+        List<string> missing = [];
         if (options.KeyFile is null)
         {
             missing.Add("--key-file");
@@ -104,14 +104,14 @@ public sealed class PackageCommands(Action<string> diagnostics)
             report.Warnings.Add("NuGet package signature (.signature.p7s) removed: repacking invalidates it");
         }
 
-        Dictionary<AssetPlan, RewriteResult> results = new();
-        List<AssetPlan> rewrites = plan.Assets.Where(p => p.Action is AssetAction.Sign or AssetAction.Resign).ToList();
+        Dictionary<AssetPlan, RewriteResult> results = [];
+        List<AssetPlan> rewrites = [.. plan.Assets.Where(p => p.Action is AssetAction.Sign or AssetAction.Resign)];
         // Embedded assemblies first: their host embeds the rewritten bytes.
         foreach (AssetPlan assetPlan in rewrites.OrderBy(p => p.Asset.Host is null))
         {
             cancellationToken.ThrowIfCancellationRequested();
             string directory = Path.GetDirectoryName((assetPlan.Asset.Host ?? assetPlan.Asset).FullPath)!;
-            List<string> searchDirectories = new() { directory };
+            List<string> searchDirectories = [directory];
             if (assetPlan.Asset.Group.CompanionLibPath is { } lib && Directory.Exists(Path.Combine(archive.Root, lib)))
             {
                 searchDirectories.Add(Path.Combine(archive.Root, lib));
@@ -270,7 +270,7 @@ public sealed class PackageCommands(Action<string> diagnostics)
 
     private static Dictionary<string, string> RenameManifest(PackageArchive archive, string outputId)
     {
-        Dictionary<string, string> renamed = new();
+        Dictionary<string, string> renamed = [];
         string oldName = archive.NuspecEntry.Name;
         string newName = $"{outputId}.nuspec";
         if (!oldName.Equals(newName, StringComparison.Ordinal))

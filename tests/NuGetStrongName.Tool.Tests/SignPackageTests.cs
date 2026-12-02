@@ -376,7 +376,9 @@ public sealed class SignPackageTests : CliTestBase
     {
         using PEReader pe = new(new MemoryStream(image));
         MetadataReader md = pe.GetMetadataReader();
-        return md.CustomAttributes.Select(h => Encoding.UTF8.GetString(md.GetBlobBytes(md.GetCustomAttribute(h).Value)))
-            .ToList();
+        return
+        [
+            .. md.CustomAttributes.Select(h => Encoding.UTF8.GetString(md.GetBlobBytes(md.GetCustomAttribute(h).Value)))
+        ];
     }
 }

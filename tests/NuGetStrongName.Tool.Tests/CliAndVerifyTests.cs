@@ -179,7 +179,7 @@ public sealed class DownloadTests : CliTestBase
     {
         using TcpListener listener = new(IPAddress.Loopback, 0);
         listener.Start();
-        List<TcpClient> accepted = new();
+        List<TcpClient> accepted = [];
         Task acceptLoop = AcceptWithoutAnswering(listener, accepted);
         CliResult result;
         Stopwatch watch = Stopwatch.StartNew();

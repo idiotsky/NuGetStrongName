@@ -42,7 +42,7 @@ public static class TestKeys
         BinaryPrimitives.WriteUInt32BigEndian(exponent, BinaryPrimitives.ReadUInt32LittleEndian(snk.AsSpan(16)));
         RSAParameters parameters = new()
                                    {
-                                       Exponent = exponent.SkipWhile(b => b == 0).ToArray(),
+                                       Exponent = [.. exponent.SkipWhile(b => b == 0)],
                                        Modulus = Take(modulusLength),
                                        P = Take(primeLength),
                                        Q = Take(primeLength),
@@ -78,7 +78,7 @@ public static class TestKeys
 
         void Put(byte[] value, int length)
         {
-            byte[] little = value.Reverse().ToArray();
+            byte[] little = [.. value.Reverse()];
             little.CopyTo(blob, offset);
             offset += length;
         }

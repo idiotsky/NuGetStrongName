@@ -41,10 +41,10 @@ public sealed class CommandOptions
     public string? PublicKeyToken { get; set; }
 
     public Dictionary<string, PackageDependencyMapping> PackageMappings { get; } =
-        new(StringComparer.OrdinalIgnoreCase);
+        [with(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>Assembly name → token; an empty token means "signed with the same --key-file".</summary>
-    public Dictionary<string, string> AssemblyMappings { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, string> AssemblyMappings { get; } = [with(StringComparer.OrdinalIgnoreCase)];
 }
 
 public static class ArgumentParser

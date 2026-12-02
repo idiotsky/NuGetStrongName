@@ -15,7 +15,7 @@ using System.Text.Json;
 
 string compatDir = (string)AppContext.GetData("EntryPointFileDirectoryPath")!;
 string repoDir = Path.GetFullPath(Path.Combine(compatDir, "..", ".."));
-List<string> toolTfms = new();
+List<string> toolTfms = [];
 string workDir = Path.Combine(repoDir, "artifacts", "compat");
 for (int i = 0; i < args.Length; i++)
 {
@@ -56,7 +56,7 @@ if (Directory.Exists(workDir))
 
 string logDir = Path.Combine(workDir, "logs");
 Directory.CreateDirectory(logDir);
-List<string> failures = new();
+List<string> failures = [];
 int logIndex = 0;
 
 Console.WriteLine($"os={RuntimeInformation.OSDescription} arch={RuntimeInformation.OSArchitecture} work={workDir}");
@@ -239,7 +239,7 @@ void CheckTargetGroup(string toolTfm, string tfm, string inputLib, string output
     MetadataReader metadata = pe.GetMetadataReader();
     AssemblyDefinition definition = metadata.GetAssemblyDefinition();
     byte[] publicKey = metadata.GetBlobBytes(definition.PublicKey);
-    Dictionary<string, (Version, string)> references = new(StringComparer.Ordinal);
+    Dictionary<string, (Version, string)> references = [with(StringComparer.Ordinal)];
     foreach (AssemblyReferenceHandle handle in metadata.AssemblyReferences)
     {
         AssemblyReference reference = metadata.GetAssemblyReference(handle);
@@ -341,7 +341,7 @@ static string TokenOf(byte[] snk)
 static string TokenOfPublicKey(byte[] publicKey)
 {
     byte[] hash = SHA1.HashData(publicKey);
-    return Convert.ToHexStringLower(hash.AsSpan(hash.Length - 8).ToArray().Reverse().ToArray());
+    return Convert.ToHexStringLower([.. hash.AsSpan(hash.Length - 8).ToArray().Reverse()]);
 }
 
 // A throw-away 2048-bit CAPI PRIVATEKEYBLOB (.snk); kept only in the work directory.
@@ -349,10 +349,13 @@ static byte[] CreateSnk()
 {
     using RSA rsa = RSA.Create(2048);
     RSAParameters p = rsa.ExportParameters(true);
-    List<byte> blob = new() { 0x07, 0x02, 0, 0 };
-    blob.AddRange(BitConverter.GetBytes(0x00002400)); // CALG_RSA_SIGN
-    blob.AddRange(BitConverter.GetBytes(0x32415352)); // RSA2
-    blob.AddRange(BitConverter.GetBytes(2048));
+    List<byte> blob =
+    [
+        0x07, 0x02, 0, 0,
+        .. BitConverter.GetBytes(0x00002400), // CALG_RSA_SIGN
+        .. BitConverter.GetBytes(0x32415352), // RSA2
+        .. BitConverter.GetBytes(2048),
+    ];
     byte[] exponent = new byte[4];
     p.Exponent!.CopyTo(exponent, 4 - p.Exponent.Length);
     blob.AddRange(exponent.Reverse());
@@ -361,5 +364,5 @@ static byte[] CreateSnk()
         blob.AddRange(part.Reverse());
     }
 
-    return blob.ToArray();
+    return [.. blob];
 }

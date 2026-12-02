@@ -79,12 +79,13 @@ public static class AssemblyInspector
 
             AssemblyDefinition def = md.GetAssemblyDefinition();
             byte[] publicKey = md.GetBlobBytes(def.PublicKey);
-            List<AssemblyReferenceInfo> references = md.AssemblyReferences
-                .Select(md.GetAssemblyReference)
-                .Select(r => new AssemblyReferenceInfo(
-                            md.GetString(r.Name),
-                            TokenOf(md.GetBlobBytes(r.PublicKeyOrToken), (r.Flags & AssemblyFlags.PublicKey) != 0)))
-                .ToList();
+            List<AssemblyReferenceInfo> references =
+            [
+                .. md.AssemblyReferences
+                    .Select(md.GetAssemblyReference)
+                    .Select(r => new AssemblyReferenceInfo(md.GetString(r.Name),
+                                TokenOf(md.GetBlobBytes(r.PublicKeyOrToken), (r.Flags & AssemblyFlags.PublicKey) != 0)))
+            ];
 
             return new AssemblyInfo(
                 md.GetString(def.Name),
@@ -112,7 +113,7 @@ public static class AssemblyInspector
     {
         using PEReader pe = new(File.OpenRead(path), PEStreamOptions.PrefetchEntireImage);
         MetadataReader md = pe.GetMetadataReader();
-        List<(string Name, byte[] Content)> resources = new();
+        List<(string Name, byte[] Content)> resources = [];
         if (pe.PEHeaders.CorHeader!.ResourcesDirectory.Size == 0)
         {
             return resources;
@@ -153,7 +154,7 @@ public static class AssemblyInspector
 
     private static List<FriendAssembly> ReadInternalsVisibleTo(MetadataReader md)
     {
-        List<FriendAssembly> friends = new();
+        List<FriendAssembly> friends = [];
         foreach (CustomAttribute attribute in AssemblyAttributes(md, CompilerServicesNamespace,
                      "InternalsVisibleToAttribute"))
         {

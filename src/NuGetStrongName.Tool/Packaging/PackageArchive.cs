@@ -31,9 +31,8 @@ public sealed class PackageArchive
     {
         get
         {
-            List<ArchiveEntry> manifests = Entries
-                .Where(e => !e.Name.Contains('/') && e.Name.EndsWithIgnoreCase(".nuspec"))
-                .ToList();
+            List<ArchiveEntry> manifests =
+                [.. Entries.Where(e => !e.Name.Contains('/') && e.Name.EndsWithIgnoreCase(".nuspec"))];
             return manifests.Count == 1
                 ? manifests[0]
                 : throw new InvalidDataException(
@@ -45,7 +44,7 @@ public sealed class PackageArchive
     {
         Directory.CreateDirectory(root);
         string fullRoot = $"{Path.GetFullPath(root)}{Path.DirectorySeparatorChar}";
-        List<ArchiveEntry> entries = new();
+        List<ArchiveEntry> entries = [];
         using ZipArchive zip = ZipFile.OpenRead(packagePath);
         if (zip.Entries.Count > MaxEntries)
         {
@@ -57,7 +56,7 @@ public sealed class PackageArchive
             throw new InvalidDataException($"The package expands beyond {MaxExtractedBytes} bytes.");
         }
 
-        HashSet<string> seen = new(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> seen = [with(StringComparer.OrdinalIgnoreCase)];
         foreach (ZipArchiveEntry entry in zip.Entries)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -193,7 +192,7 @@ public static class ManifestEditor
     private static List<DependencyChange> MapDependencies(XElement metadata,
         IReadOnlyDictionary<string, PackageDependencyMapping> mappings)
     {
-        List<DependencyChange> changes = new();
+        List<DependencyChange> changes = [];
         foreach (XElement dependency in metadata.Descendants().Where(e => e.Name.LocalName == "dependency"))
         {
             string? id = (string?)dependency.Attribute("id");

@@ -25,7 +25,7 @@ public static class PackageVerifier
     /// </param>
     public static List<PackageAsset> CollectAssets(PackageArchive archive, string embeddedDirectory)
     {
-        List<PackageAsset> assets = new();
+        List<PackageAsset> assets = [];
         foreach (ArchiveEntry entry in archive.Entries
                      .Where(e => !e.IsDirectory && PackageLayout.HasAssemblyExtension(e.Name)))
         {
@@ -84,9 +84,9 @@ public static class PackageVerifier
 
     public static List<VerificationFinding> Verify(IReadOnlyList<PackageAsset> assets, string? requiredToken)
     {
-        List<VerificationFinding> findings = new();
-        List<PackageAsset> managed = assets.Where(a => a.Info is not null).ToList();
-        List<PackageAsset> primary = managed.Where(a => !IsSatellite(a)).ToList();
+        List<VerificationFinding> findings = [];
+        List<PackageAsset> managed = [.. assets.Where(a => a.Info is not null)];
+        List<PackageAsset> primary = [.. managed.Where(a => !IsSatellite(a))];
 
         foreach (PackageAsset asset in managed)
         {
@@ -143,8 +143,8 @@ public static class PackageVerifier
         foreach (IGrouping<string, PackageAsset> sameName in primary.GroupBy(a => a.Info!.Name,
                      StringComparer.OrdinalIgnoreCase))
         {
-            List<string> tokens = sameName.Select(a => a.Info!.PublicKeyToken ?? "null")
-                .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            List<string> tokens = [.. sameName.Select(a => a.Info!.PublicKeyToken ?? "null")
+                .Distinct(StringComparer.OrdinalIgnoreCase)];
             if (tokens.Count > 1)
             {
                 findings.Add(new VerificationFinding(sameName.First().EntryPath,
@@ -174,7 +174,7 @@ public static class PackageVerifier
     {
         using PEReader pe = new(File.OpenRead(path));
         MetadataReader md = pe.GetMetadataReader();
-        HashSet<string> found = new(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> found = [with(StringComparer.OrdinalIgnoreCase)];
         foreach (CustomAttributeHandle handle in md.CustomAttributes)
         {
             string text = Encoding.UTF8.GetString(md.GetBlobBytes(md.GetCustomAttribute(handle).Value));

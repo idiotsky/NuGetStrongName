@@ -21,8 +21,8 @@ public static class AssemblyRewriter
         IEnumerable<string> searchDirectories,
         IReadOnlyDictionary<string, string> resourceReplacements)
     {
-        List<string> warnings = new();
-        List<string> rewritten = new();
+        List<string> warnings = [];
+        List<string> rewritten = [];
         SymbolKind symbols = DetectSymbols(path);
         if (symbols == SymbolKind.Native)
         {
@@ -215,7 +215,7 @@ public static class AssemblyRewriter
     {
         // Assembly name → enum type reference (by full name) → CLR type of its stored constants.
         private readonly Dictionary<string, Dictionary<string, (TypeReference Type, Type UnderlyingType)>>
-            m_enumTypesByAssembly = new(StringComparer.Ordinal);
+            m_enumTypesByAssembly = [with(StringComparer.Ordinal)];
 
         public void CollectEnumConstantTypes(ModuleDefinition module)
         {
@@ -267,7 +267,7 @@ public static class AssemblyRewriter
             if (!m_enumTypesByAssembly.TryGetValue(scope.Name,
                     out Dictionary<string, (TypeReference Type, Type UnderlyingType)>? enumTypes))
             {
-                m_enumTypesByAssembly[scope.Name] = enumTypes = new Dictionary<string, (TypeReference, Type)>();
+                m_enumTypesByAssembly[scope.Name] = enumTypes = [];
             }
 
             Type underlyingType = constant.GetType();
@@ -308,7 +308,7 @@ public static class AssemblyRewriter
                 ModuleKind.Dll);
             ModuleDefinition module = stub.MainModule;
             TypeReference enumBaseType = module.ImportReference(typeof(Enum));
-            Dictionary<string, TypeDefinition> stubTypes = new(StringComparer.Ordinal);
+            Dictionary<string, TypeDefinition> stubTypes = [with(StringComparer.Ordinal)];
 
             TypeDefinition GetOrAdd(TypeReference type, Type? underlyingType)
             {

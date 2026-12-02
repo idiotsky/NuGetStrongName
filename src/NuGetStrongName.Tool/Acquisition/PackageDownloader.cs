@@ -47,12 +47,12 @@ public static class PackageDownloader
         ConfigureCredentials(logger);
 
         PackageSourceProvider sourceProvider = new(settings);
-        List<PackageSource> sources = sourceProvider.LoadPackageSources().Where(s => s.IsEnabled).ToList();
+        List<PackageSource> sources = [.. sourceProvider.LoadPackageSources().Where(s => s.IsEnabled)];
         PackageSourceMapping mapping = PackageSourceMapping.GetPackageSourceMapping(settings);
         if (mapping.IsEnabled)
         {
             IReadOnlyList<string> allowed = mapping.GetConfiguredPackageSources(request.PackageId);
-            sources = sources.Where(s => allowed.Contains(s.Name, StringComparer.OrdinalIgnoreCase)).ToList();
+            sources = [.. sources.Where(s => allowed.Contains(s.Name, StringComparer.OrdinalIgnoreCase))];
             diagnostics($"Package source mapping allows: {string.Join(", ", allowed)}");
         }
 
@@ -64,7 +64,7 @@ public static class PackageDownloader
         string destination = Path.Combine(destinationDirectory,
             $"{request.PackageId}.{version.ToNormalizedString()}.nupkg");
         using SourceCacheContext cache = new() { NoCache = true, DirectDownload = true };
-        List<string> failures = new();
+        List<string> failures = [];
         foreach (PackageSource source in sources)
         {
             cancellationToken.ThrowIfCancellationRequested();

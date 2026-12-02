@@ -10,7 +10,7 @@ public sealed class LineLengthTests
     public void Every_cs_line_under_src_and_tests_is_at_most_120_characters()
     {
         string repositoryRoot = FindRepositoryRoot();
-        List<string> longLines = new();
+        List<string> longLines = [];
         foreach (string topDirectory in new[] { "src", "tests" })
         {
             foreach (string path in SourceFiles(Path.Combine(repositoryRoot, topDirectory)))

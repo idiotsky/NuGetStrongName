@@ -37,7 +37,7 @@ internal static class Program
 
     private static int Check(string label, AssemblyName name, string expectedToken)
     {
-        string token = string.Concat((name.GetPublicKeyToken() ?? new byte[0]).Select(b => b.ToString("x2")));
+        string token = string.Concat((name.GetPublicKeyToken() ?? []).Select(b => b.ToString("x2")));
         Console.WriteLine($"{label} {name.Version} token={token}");
         return token == expectedToken ? 0 : 1;
     }

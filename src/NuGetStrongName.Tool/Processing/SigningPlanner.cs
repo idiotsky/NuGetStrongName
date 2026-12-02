@@ -39,13 +39,13 @@ public sealed class AssetPlan
     public AssetAction Action { get; set; }
 
     /// <summary>Assembly reference name → public key token to write.</summary>
-    public Dictionary<string, string> ReferenceRewrites { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, string> ReferenceRewrites { get; } = [with(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>
     ///     InternalsVisibleTo friend name → full public key (hex) to write, null meaning the signing key. Only friends
     ///     in this package whose entry does not already name their final key.
     /// </summary>
-    public Dictionary<string, string?> FriendKeys { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, string?> FriendKeys { get; } = [with(StringComparer.OrdinalIgnoreCase)];
 
     public List<string> Issues { get; } = [];
 }
@@ -76,8 +76,8 @@ public static class SigningPlanner
     public static SigningPlan Plan(IReadOnlyList<PackageAsset> assets, string? signingKeyToken,
         IReadOnlyDictionary<string, string> assemblyMappings)
     {
-        List<AssetPlan> plans = assets.Select(a => new AssetPlan { Asset = a }).ToList();
-        List<AssetPlan> managed = plans.Where(p => p.Asset.Info is not null).ToList();
+        List<AssetPlan> plans = [.. assets.Select(a => new AssetPlan { Asset = a })];
+        List<AssetPlan> managed = [.. plans.Where(p => p.Asset.Info is not null)];
 
         // Pass 1: which assemblies need a (new) signature regardless of references.
         foreach (AssetPlan plan in plans)
@@ -98,7 +98,7 @@ public static class SigningPlanner
             return p.Action is AssetAction.Sign or AssetAction.Resign ? keyToken : p.Asset.Info!.PublicKeyToken;
         }
 
-        List<AssetPlan> nonSatellite = managed.Where(p => !IsSatellite(p)).ToList();
+        List<AssetPlan> nonSatellite = [.. managed.Where(p => !IsSatellite(p))];
         ILookup<string, AssetPlan> byGroup = nonSatellite.ToLookup(p => p.Asset.Group.Path,
             StringComparer.OrdinalIgnoreCase);
 
@@ -121,7 +121,7 @@ public static class SigningPlanner
             }
 
             // Package-wide fallback only when every same-named candidate ends up with one identity.
-            List<AssetPlan> candidates = nonSatellite.Where(p => p.Asset.Info!.Name.EqualsIgnoreCase(name)).ToList();
+            List<AssetPlan> candidates = [.. nonSatellite.Where(p => p.Asset.Info!.Name.EqualsIgnoreCase(name))];
             return candidates.Count > 0 && candidates.Select(FinalToken).Distinct().Count() == 1 ? candidates[0] : null;
         }
 
@@ -161,7 +161,7 @@ public static class SigningPlanner
 
         // A host carries its embedded assemblies as resources, so signing one of them rewrites the host too.
         Dictionary<PackageAsset, AssetPlan> planOf = plans.ToDictionary(p => p.Asset);
-        List<AssetPlan> embedded = managed.Where(p => p.Asset.Host is not null).ToList();
+        List<AssetPlan> embedded = [.. managed.Where(p => p.Asset.Host is not null)];
         foreach (AssetPlan plan in embedded.Where(p => p.Action is AssetAction.Sign or AssetAction.Resign))
         {
             AssetPlan host = planOf[plan.Asset.Host!];

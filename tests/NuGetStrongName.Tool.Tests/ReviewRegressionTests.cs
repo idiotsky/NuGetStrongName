@@ -347,7 +347,7 @@ public sealed class ReviewRegressionTests : CliTestBase
         CliResult result = await SignAsync(input);
 
         Assert.That(result.ExitCode, Is.EqualTo(0), result.ToString());
-        string?[] warnings = result.Json.GetProperty("warnings").EnumerateArray().Select(w => w.GetString()).ToArray();
+        string?[] warnings = [.. result.Json.GetProperty("warnings").EnumerateArray().Select(w => w.GetString())];
         Assert.That(warnings.Where(w => w!.Contains("Authenticode")),
             Is.EqualTo(["lib/net48/Signed.Code.dll: Authenticode signature removed by rewriting"]));
         AssemblyInfo signed = Inspect(ReadEntries(result.Json.GetProperty("outputPath").GetString()!)

@@ -10,7 +10,7 @@ public sealed class FixturePackage
 
     public string Version { get; init; } = "1.0.0";
 
-    public Dictionary<string, byte[]> Files { get; } = new();
+    public Dictionary<string, byte[]> Files { get; } = [];
 
     /// <summary>(targetFramework, id, version) dependency entries.</summary>
     public List<(string Framework, string Id, string Version)> Dependencies { get; } = [];

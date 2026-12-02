@@ -114,7 +114,7 @@ public sealed class FixtureAssembly
             il.Emit(OpCodes.Ret);
             marker.Methods.Add(ctor);
 
-            Dictionary<string, AssemblyNameReference> references = new();
+            Dictionary<string, AssemblyNameReference> references = [];
             foreach (string spec in References)
             {
                 string[] parts = spec.Split('=');

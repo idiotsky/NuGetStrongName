@@ -49,8 +49,20 @@ dotnet_naming_style.camel_case.capitalization = camel_case
 dotnet_naming_style.m_camel_case.required_prefix = m_
 dotnet_naming_style.m_camel_case.capitalization = camel_case
 
-# Object creation: write the type once and use target-typed new, `List<string> names = new();`, never
-# `List<string> names = new List<string>();` (IDE0090, warning, so the build enforces it).
+# Collections use collection expressions: `List<string> names = [];`, `[with(StringComparer.Ordinal)]` for a
+# constructor argument, `[a, b]` for elements and `[.. query]` instead of a trailing ToList() or ToArray()
+# (IDE0028, IDE0300 to IDE0305, warning, so the build enforces it).
+dotnet_style_prefer_collection_expression = when_types_loosely_match
+dotnet_diagnostic.IDE0028.severity = warning
+dotnet_diagnostic.IDE0300.severity = warning
+dotnet_diagnostic.IDE0301.severity = warning
+dotnet_diagnostic.IDE0302.severity = warning
+dotnet_diagnostic.IDE0303.severity = warning
+dotnet_diagnostic.IDE0304.severity = warning
+dotnet_diagnostic.IDE0305.severity = warning
+
+# Other object creation: write the type once and use target-typed new, `StringBuilder text = new();`, never
+# `StringBuilder text = new StringBuilder();` (IDE0090, warning, so the build enforces it).
 csharp_style_implicit_object_creation_when_type_is_apparent = true
 dotnet_diagnostic.IDE0090.severity = warning
 
