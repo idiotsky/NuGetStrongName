@@ -32,11 +32,13 @@ public sealed class ReviewRegressionTests : CliTestBase
     private string PreservedGrantorPackage()
     {
         return new FixturePackage { Id = "Ivt.Vendor", Version = "1.0.0" }
-            .Add("lib/net48", new FixtureAssembly
-                              {
-                                  Name = "Vendor.Core", Key = TestKeys.VendorKey,
-                                  InternalsVisibleTo = [$"Vendor.Friend, PublicKey={PublicKeyOf(TestKeys.VendorKey)}"],
-                              })
+            .Add("lib/net48",
+                new FixtureAssembly
+                {
+                    Name = "Vendor.Core",
+                    Key = TestKeys.VendorKey,
+                    InternalsVisibleTo = [$"Vendor.Friend, PublicKey={PublicKeyOf(TestKeys.VendorKey)}"],
+                })
             .Add("lib/net48", new FixtureAssembly { Name = "Vendor.Friend" })
             .Write(Work);
     }
@@ -61,16 +63,17 @@ public sealed class ReviewRegressionTests : CliTestBase
     [TestCase("\n", false)]
     public async Task Edited_manifests_keep_their_line_endings_and_bom_on_every_platform(string newLine, bool bom)
     {
-        string input = new FixturePackage
-                       {
-                           Id = "Line.Endings",
-                           Version = "1.0.0",
-                           NewLine = newLine,
-                           WithUtf8Bom = bom,
-                           Description = "first line\nsecond line",
-                       }
-            .Add("lib/net48", new FixtureAssembly { Name = "Line.Endings" })
-            .Write(Work);
+        string input =
+            new FixturePackage
+                {
+                    Id = "Line.Endings",
+                    Version = "1.0.0",
+                    NewLine = newLine,
+                    WithUtf8Bom = bom,
+                    Description = "first line\nsecond line",
+                }
+                .Add("lib/net48", new FixtureAssembly { Name = "Line.Endings" })
+                .Write(Work);
 
         CliResult result = await SignAsync(input);
 
@@ -211,12 +214,13 @@ public sealed class ReviewRegressionTests : CliTestBase
     public async Task Vendor_assembly_referencing_an_external_unsigned_assembly_is_consistent_in_sign_and_verify()
     {
         string input = new FixturePackage { Id = "Vendor.External", Version = "1.0.0" }
-            .Add("lib/net48", new FixtureAssembly
-                              {
-                                  Name = "Vendor.External",
-                                  References = ["Somebody.Else"],
-                                  Key = TestKeys.VendorKey,
-                              })
+            .Add("lib/net48",
+                new FixtureAssembly
+                {
+                    Name = "Vendor.External",
+                    References = ["Somebody.Else"],
+                    Key = TestKeys.VendorKey,
+                })
             .Write(Work);
 
         CliResult sign = await RunAsync("sign-package", "--input", input);
@@ -382,12 +386,13 @@ public sealed class ReviewRegressionTests : CliTestBase
     [Test]
     public async Task Enhanced_strong_named_vendor_assembly_is_preserved_and_verified()
     {
-        byte[] vendor = new FixtureAssembly
-                        {
-                            Name = "Vendor.Enhanced",
-                            Key = TestKeys.VendorKey,
-                            SignatureKey = TestKeys.EnhancedSignatureKey
-                        }.Build();
+        byte[] vendor =
+            new FixtureAssembly
+            {
+                Name = "Vendor.Enhanced",
+                Key = TestKeys.VendorKey,
+                SignatureKey = TestKeys.EnhancedSignatureKey,
+            }.Build();
         string input = new FixturePackage { Id = "Enhanced.Kept", Version = "1.0.0" }
             .Add("lib/net48/Vendor.Enhanced.dll", vendor)
             .Add("lib/net48", new FixtureAssembly { Name = "App", References = ["Vendor.Enhanced"] })

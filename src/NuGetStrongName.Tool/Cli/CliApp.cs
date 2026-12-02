@@ -26,9 +26,8 @@ public static class CliApp
             Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, // human-readable stdout; never embedded in HTML
         };
 
-    private static string ToolVersion { get; } =
-        (typeof(CliApp).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ??
-         "0.0.0").Split('+')[0];
+    private static string ToolVersion { get; } = (typeof(CliApp).Assembly
+        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0").Split('+')[0];
 
     public static async Task<int> RunAsync(IReadOnlyList<string> args, TextWriter stdout, TextWriter stderr,
         CancellationToken cancellationToken = default)
@@ -41,11 +40,13 @@ public static class CliApp
         catch (UsageException ex)
         {
             await stderr.WriteLineAsync($"error: {ex.Message}".AsMemory(), cancellationToken);
-            Report invalid = new()
-                             {
-                                 Command = args.Count > 0 ? args[0] : "", Status = "invalid-arguments",
-                                 ToolVersion = ToolVersion,
-                             };
+            Report invalid =
+                new()
+                {
+                    Command = args.Count > 0 ? args[0] : "",
+                    Status = "invalid-arguments",
+                    ToolVersion = ToolVersion,
+                };
             invalid.Errors.Add(ex.Message);
             await stdout.WriteLineAsync(JsonSerializer.Serialize(invalid, m_jsonOptions).AsMemory(), cancellationToken);
             return ExitCodes.InvalidArguments;
@@ -61,12 +62,13 @@ public static class CliApp
                 return ExitCodes.Success;
         }
 
-        Report report = new()
-                        {
-                            Command = options.Kind == CommandKind.SignPackage ? "sign-package" : "verify-package",
-                            Status = "failed",
-                            ToolVersion = ToolVersion,
-                        };
+        Report report =
+            new()
+            {
+                Command = options.Kind == CommandKind.SignPackage ? "sign-package" : "verify-package",
+                Status = "failed",
+                ToolVersion = ToolVersion,
+            };
 
         int exitCode;
         using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);

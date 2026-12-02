@@ -245,11 +245,7 @@ public static class StrongNameIdentity
         Array.Reverse(modulus);
         Span<byte> exponentBytes = stackalloc byte[4];
         BinaryPrimitives.WriteUInt32BigEndian(exponentBytes, exponent);
-        parameters = new RSAParameters
-                     {
-                         Modulus = modulus,
-                         Exponent = exponentBytes.TrimStart((byte)0).ToArray(),
-                     };
+        parameters = new RSAParameters { Modulus = modulus, Exponent = exponentBytes.TrimStart((byte)0).ToArray() };
         return true;
     }
 }

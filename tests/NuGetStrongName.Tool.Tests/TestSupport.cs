@@ -98,7 +98,7 @@ public abstract class CliTestBase
     [SetUp]
     public void CreateWorkDirectory()
     {
-        Work = Path.Combine(WorkRootCleanup.WorkRoot, Guid.NewGuid().ToString("N")[..8] + " work dir");
+        Work = Path.Combine(WorkRootCleanup.WorkRoot, $"{Guid.NewGuid().ToString("N")[..8]} work dir");
         Directory.CreateDirectory(Work);
     }
 

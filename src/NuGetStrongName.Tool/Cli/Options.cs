@@ -261,8 +261,8 @@ public static class ArgumentParser
             throw new UsageException($"--map-package expects <id>=<newId>@<version>, not '{value}'.");
         }
 
-        options.PackageMappings[value[..eq].Trim()] =
-            new PackageDependencyMapping(value[(eq + 1)..at].Trim(), value[(at + 1)..].Trim());
+        options.PackageMappings[value[..eq].Trim()] = new PackageDependencyMapping(
+            value[(eq + 1)..at].Trim(), value[(at + 1)..].Trim());
     }
 
     private static void AddAssemblyMapping(CommandOptions options, string value)

@@ -48,12 +48,13 @@ public sealed class EmbeddedAssemblyTests : CliTestBase
     public async Task Signs_embedded_assemblies_the_host_references_and_rewrites_the_host_reference()
     {
         Dictionary<string, byte[]> originalResources = UnsignedEmbeddedResources();
-        string input = BuildPackage(new FixtureAssembly
-                                    {
-                                        Name = "Audio.Lame",
-                                        References = ["Wrap"],
-                                        EmbeddedResources = originalResources,
-                                    });
+        string input = BuildPackage(
+            new FixtureAssembly
+            {
+                Name = "Audio.Lame",
+                References = ["Wrap"],
+                EmbeddedResources = originalResources,
+            });
         string token = TokenOf(TestKeys.SigningKey);
         string output = Path.Combine(Work, "signed output");
 
@@ -91,13 +92,14 @@ public sealed class EmbeddedAssemblyTests : CliTestBase
     public async Task Verify_rejects_a_strong_named_host_whose_referenced_embedded_assembly_is_unsigned()
     {
         string vendorToken = TokenOf(TestKeys.VendorKey);
-        string input = BuildPackage(new FixtureAssembly
-                                    {
-                                        Name = "Audio.Lame",
-                                        References = [$"Wrap={vendorToken}"],
-                                        Key = TestKeys.VendorKey,
-                                        EmbeddedResources = UnsignedEmbeddedResources(),
-                                    });
+        string input = BuildPackage(
+            new FixtureAssembly
+            {
+                Name = "Audio.Lame",
+                References = [$"Wrap={vendorToken}"],
+                Key = TestKeys.VendorKey,
+                EmbeddedResources = UnsignedEmbeddedResources(),
+            });
 
         CliResult result = await RunAsync("verify-package", "--input", input);
 
@@ -114,10 +116,8 @@ public sealed class EmbeddedAssemblyTests : CliTestBase
             {
                 [UnreferencedResourceName] = new FixtureAssembly { Name = "Unused" }.Build(),
             };
-        string input = BuildPackage(new FixtureAssembly
-                                    {
-                                        Name = "Audio.Lame", Key = TestKeys.VendorKey, EmbeddedResources = resources,
-                                    });
+        string input = BuildPackage(
+            new FixtureAssembly { Name = "Audio.Lame", Key = TestKeys.VendorKey, EmbeddedResources = resources });
 
         CliResult result = await RunAsync("sign-package", "--input", input);
 

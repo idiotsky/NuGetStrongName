@@ -353,10 +353,11 @@ public sealed class FixtureAssembly
     private static void AddEnumConstants(ModuleDefinition module, TypeDefinition marker, AssemblyNameReference scope)
     {
         TypeReference level = new(scope.Name, "Level", module, scope, true);
-        TypeReference inner = new("", "Inner", module, scope, true)
-                              {
-                                  DeclaringType = new TypeReference(scope.Name, "Outer", module, scope),
-                              };
+        TypeReference inner =
+            new("", "Inner", module, scope, true)
+            {
+                DeclaringType = new TypeReference(scope.Name, "Outer", module, scope),
+            };
 
         MethodDefinition configure = new("Configure",
             MethodAttributes.Public | MethodAttributes.Static | MethodAttributes.HideBySig, module.TypeSystem.Void);

@@ -115,14 +115,15 @@ public static class PackageDownloader
 
         // Credentials stored in nuget.config are applied by NuGet.Protocol per source; plugins
         // (e.g. Azure Artifacts) are discovered here and never allowed to prompt.
-        AsyncLazy<IEnumerable<ICredentialProvider>> providers = new
-        (async () =>
-         {
-             SecurePluginCredentialProviderBuilder builder = new(PluginManager.Instance, false, logger);
-             return await builder.BuildAllAsync();
-         });
-        HttpHandlerResourceV3.CredentialService =
-            new Lazy<ICredentialService>(() => new CredentialService(providers, true, true));
+        AsyncLazy<IEnumerable<ICredentialProvider>> providers = new(BuildProvidersAsync);
+        Lazy<ICredentialService> credentialService = new(() => new CredentialService(providers, true, true));
+        HttpHandlerResourceV3.CredentialService = credentialService;
+
+        async Task<IEnumerable<ICredentialProvider>> BuildProvidersAsync()
+        {
+            SecurePluginCredentialProviderBuilder builder = new(PluginManager.Instance, false, logger);
+            return await builder.BuildAllAsync();
+        }
     }
 
     private sealed class DiagnosticsLogger(Action<string> write) : LoggerBase

@@ -35,19 +35,20 @@ public static class AssemblyRewriter
             resolver.AddSearchDirectory(dir);
         }
 
-        ReaderParameters readerParameters = new()
-                                            {
-                                                InMemory = true,
-                                                ReadingMode = ReadingMode.Immediate,
-                                                AssemblyResolver = resolver,
-                                                ReadSymbols = symbols is SymbolKind.Portable or SymbolKind.Embedded,
-                                                SymbolReaderProvider = symbols switch
-                                                {
-                                                    SymbolKind.Portable => new PortablePdbReaderProvider(),
-                                                    SymbolKind.Embedded => new EmbeddedPortablePdbReaderProvider(),
-                                                    _ => null,
-                                                },
-                                            };
+        ReaderParameters readerParameters =
+            new()
+            {
+                InMemory = true,
+                ReadingMode = ReadingMode.Immediate,
+                AssemblyResolver = resolver,
+                ReadSymbols = symbols is SymbolKind.Portable or SymbolKind.Embedded,
+                SymbolReaderProvider = symbols switch
+                {
+                    SymbolKind.Portable => new PortablePdbReaderProvider(),
+                    SymbolKind.Embedded => new EmbeddedPortablePdbReaderProvider(),
+                    _ => null,
+                },
+            };
 
         using AssemblyDefinition assembly = AssemblyDefinition.ReadAssembly(path, readerParameters);
         ModuleDefinition module = assembly.MainModule;
@@ -86,18 +87,19 @@ public static class AssemblyRewriter
         assembly.Name.PublicKey = key.PublicKey;
         assembly.Name.HasPublicKey = true;
 
-        WriterParameters writerParameters = new()
-                                            {
-                                                StrongNameKeyBlob = key.KeyBlob,
-                                                DeterministicMvid = false,
-                                                WriteSymbols = symbols is SymbolKind.Portable or SymbolKind.Embedded,
-                                                SymbolWriterProvider = symbols switch
-                                                {
-                                                    SymbolKind.Portable => new PortablePdbWriterProvider(),
-                                                    SymbolKind.Embedded => new EmbeddedPortablePdbWriterProvider(),
-                                                    _ => null,
-                                                },
-                                            };
+        WriterParameters writerParameters =
+            new()
+            {
+                StrongNameKeyBlob = key.KeyBlob,
+                DeterministicMvid = false,
+                WriteSymbols = symbols is SymbolKind.Portable or SymbolKind.Embedded,
+                SymbolWriterProvider = symbols switch
+                {
+                    SymbolKind.Portable => new PortablePdbWriterProvider(),
+                    SymbolKind.Embedded => new EmbeddedPortablePdbWriterProvider(),
+                    _ => null,
+                },
+            };
 
         assembly.Write(path, writerParameters);
         return new RewriteResult(rewritten, warnings);
@@ -116,9 +118,14 @@ public static class AssemblyRewriter
     {
         string signingKeyHex = Convert.ToHexStringLower(key.PublicKey);
         const string internalsVisibleToAttribute = "System.Runtime.CompilerServices.InternalsVisibleToAttribute";
-        foreach (CustomAttribute attribute in assembly.CustomAttributes.Where
-                 (a => a.AttributeType.FullName == internalsVisibleToAttribute &&
-                       a.ConstructorArguments.Count == 1))
+
+        static bool IsInternalsVisibleTo(CustomAttribute candidate)
+        {
+            return candidate.AttributeType.FullName == internalsVisibleToAttribute &&
+                   candidate.ConstructorArguments.Count == 1;
+        }
+
+        foreach (CustomAttribute attribute in assembly.CustomAttributes.Where(IsInternalsVisibleTo))
         {
             // Parse exactly as the inspector did, so only entries the planner looked at change.
             if (attribute.ConstructorArguments[0].Value is string value && FriendAssembly.Parse(value) is { } friend &&
@@ -299,11 +306,12 @@ public static class AssemblyRewriter
         private static AssemblyDefinition CreateStub(AssemblyNameReference assemblyReference,
             IEnumerable<(TypeReference Type, Type UnderlyingType)> enumTypes)
         {
-            AssemblyNameDefinition stubAssemblyName = new(assemblyReference.Name, assemblyReference.Version)
-                                                      {
-                                                          Culture = assemblyReference.Culture,
-                                                          PublicKeyToken = assemblyReference.PublicKeyToken,
-                                                      };
+            AssemblyNameDefinition stubAssemblyName =
+                new(assemblyReference.Name, assemblyReference.Version)
+                {
+                    Culture = assemblyReference.Culture,
+                    PublicKeyToken = assemblyReference.PublicKeyToken,
+                };
             AssemblyDefinition stub = AssemblyDefinition.CreateAssembly(stubAssemblyName, assemblyReference.Name,
                 ModuleKind.Dll);
             ModuleDefinition module = stub.MainModule;

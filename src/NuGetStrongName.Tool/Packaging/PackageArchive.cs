@@ -250,14 +250,15 @@ public static class ManifestEditor
             .Contains("\r\n", StringComparison.Ordinal)
             ? "\r\n"
             : "\n";
-        XmlWriterSettings settings = new()
-                                     {
-                                         Indent = false,
-                                         NewLineChars = newLine,
-                                         NewLineHandling = NewLineHandling.Replace,
-                                         Encoding = encoding,
-                                         OmitXmlDeclaration = doc.Declaration is null,
-                                     };
+        XmlWriterSettings settings =
+            new()
+            {
+                Indent = false,
+                NewLineChars = newLine,
+                NewLineHandling = NewLineHandling.Replace,
+                Encoding = encoding,
+                OmitXmlDeclaration = doc.Declaration is null,
+            };
 
         // The original BOM bytes are copied as they are; the encoding itself never writes one.
         MemoryStream buffer = new();

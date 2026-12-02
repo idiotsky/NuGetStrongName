@@ -12,6 +12,7 @@ using System.Reflection.PortableExecutable;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 string compatDir = (string)AppContext.GetData("EntryPointFileDirectoryPath")!;
 string repoDir = Path.GetFullPath(Path.Combine(compatDir, "..", ".."));
@@ -86,6 +87,7 @@ string? snPath = isWindows ? FindSn() : null;
 if (isWindows)
 {
     Require(snPath is not null, "sn.exe found (Windows SDK NETFX tools)");
+    Console.WriteLine($"sn.exe={snPath}");
 }
 
 // Negative control: the consumer against the unsigned input must fail with CS8002, or the compile check proves
@@ -174,7 +176,7 @@ string[] ConsumerBuildArgs(string consumerTfm, string fixtureLibDir, string outp
 [
     "build", Path.Combine(compatDir, "Consumer", "Consumer.csproj"), "-c", "Release", $"-p:ConsumerTfm={consumerTfm}",
     $"-p:FixtureLibDir={fixtureLibDir}{Path.DirectorySeparatorChar}", $"-p:ConsumerKeyFile={consumerKeyPath}",
-    "-o", outputDir, "--artifacts-path", Path.Combine(outputDir + "-build"),
+    "-o", outputDir, "--artifacts-path", Path.Combine($"{outputDir}-build"),
 ];
 
 void CheckPackageContents(string toolTfm, string inputPath, string outputPath)
@@ -256,11 +258,13 @@ void CheckTargetGroup(string toolTfm, string tfm, string inputLib, string output
 
 (int Exit, string Log) Run(string file, string[] arguments, string workingDirectory, string name, bool echo = false)
 {
-    ProcessStartInfo start = new(file)
-                             {
-                                 WorkingDirectory = workingDirectory, RedirectStandardOutput = true,
-                                 RedirectStandardError = true,
-                             };
+    ProcessStartInfo start =
+        new(file)
+        {
+            WorkingDirectory = workingDirectory,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
     foreach (string argument in arguments)
     {
         start.ArgumentList.Add(argument);
@@ -316,10 +320,20 @@ static string? FindSn()
 {
     string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Microsoft SDKs",
         "Windows");
-    return Directory.Exists(root)
-        ? Directory.EnumerateFiles(root, "sn.exe", SearchOption.AllDirectories).Where(p => p.Contains("NETFX"))
-            .OrderBy(p => p).LastOrDefault()
-        : null;
+    if (!Directory.Exists(root))
+    {
+        return null;
+    }
+
+    // The newest "NETFX <version> Tools" folder wins, compared as a version, not as a string; within it, the x64 copy.
+    return Directory.EnumerateFiles(root, "sn.exe", SearchOption.AllDirectories)
+        .Select(path => (SnPath: path, ToolsMatch: Regex.Match(path, @"NETFX (\d+(?:\.\d+)+) Tools")))
+        .Where(sn => sn.ToolsMatch.Success)
+        .OrderBy(sn => Version.Parse(sn.ToolsMatch.Groups[1].Value))
+        .ThenBy(sn => string.Equals(Path.GetFileName(Path.GetDirectoryName(sn.SnPath)), "x64",
+                    StringComparison.OrdinalIgnoreCase))
+        .Select(sn => sn.SnPath)
+        .LastOrDefault();
 }
 
 // Token of a strong-name key pair: SHA-1 over the public key blob (PUBLICKEYBLOB header + RSAPUBKEY + modulus).

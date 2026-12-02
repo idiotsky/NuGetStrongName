@@ -35,13 +35,14 @@ public static class PackageVerifier
                 continue;
             }
 
-            PackageAsset asset = new()
-                                 {
-                                     EntryPath = entry.Name,
-                                     FullPath = entry.FullPath,
-                                     Group = group,
-                                     Info = AssemblyInspector.Inspect(entry.FullPath),
-                                 };
+            PackageAsset asset =
+                new()
+                {
+                    EntryPath = entry.Name,
+                    FullPath = entry.FullPath,
+                    Group = group,
+                    Info = AssemblyInspector.Inspect(entry.FullPath),
+                };
             assets.Add(asset);
             if (asset.Info is not null)
             {
@@ -143,8 +144,11 @@ public static class PackageVerifier
         foreach (IGrouping<string, PackageAsset> sameName in primary.GroupBy(a => a.Info!.Name,
                      StringComparer.OrdinalIgnoreCase))
         {
-            List<string> tokens = [.. sameName.Select(a => a.Info!.PublicKeyToken ?? "null")
-                .Distinct(StringComparer.OrdinalIgnoreCase)];
+            List<string> tokens =
+            [
+                .. sameName.Select(a => a.Info!.PublicKeyToken ?? "null")
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+            ];
             if (tokens.Count > 1)
             {
                 findings.Add(new VerificationFinding(sameName.First().EntryPath,

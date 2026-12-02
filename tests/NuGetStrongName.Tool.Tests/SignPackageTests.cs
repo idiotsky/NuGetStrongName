@@ -22,14 +22,16 @@ public sealed class SignPackageTests : CliTestBase
             package.Add($"lib/{tfm}",
                 new FixtureAssembly
                 {
-                    Name = "Vendor.Core", References = ["Vendor.Data"],
+                    Name = "Vendor.Core",
+                    References = ["Vendor.Data"],
                     InternalsVisibleTo = ["Vendor.Service", "Vendor.Tests"],
                 });
             package.Add($"lib/{tfm}", new FixtureAssembly { Name = "Vendor.Data", References = ["Vendor.Core"] });
             package.Add($"lib/{tfm}",
                 new FixtureAssembly
                 {
-                    Name = "Vendor.Service", References = ["Vendor.Core", "Vendor.Data"],
+                    Name = "Vendor.Service",
+                    References = ["Vendor.Core", "Vendor.Data"],
                     TypeArgumentFrom = "Vendor.Core",
                 });
         }

@@ -26,8 +26,8 @@ public sealed class PackageCommands(Action<string> diagnostics)
         List<PackageAsset> assets = PackageVerifier.CollectAssets(archive, workspace.Directory("embedded"));
         Dictionary<string, string> assemblyMappings = options.AssemblyMappings;
         SigningPlan precheck = SigningPlanner.Plan(assets, null, assemblyMappings);
-        IReadOnlyList<DependencyChange> dependencyChanges =
-            ManifestEditor.PreviewDependencyChanges(nuspecPath, options.PackageMappings);
+        IReadOnlyList<DependencyChange> dependencyChanges = ManifestEditor.PreviewDependencyChanges(
+            nuspecPath, options.PackageMappings);
 
         if (!precheck.RequiresAssemblyWork && dependencyChanges.Count == 0)
         {

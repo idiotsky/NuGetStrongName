@@ -18,10 +18,8 @@ public sealed class ExternalEnumConstantTests : CliTestBase
     private string BuildPackage(string depReference)
     {
         return new FixturePackage { Id = "Log.Sink", Version = "4.2.0" }
-            .Add(GroupPath, new FixtureAssembly
-                            {
-                                Name = "Log.Sink", References = [depReference], EnumConstantsFrom = "Dep",
-                            })
+            .Add(GroupPath,
+                new FixtureAssembly { Name = "Log.Sink", References = [depReference], EnumConstantsFrom = "Dep" })
             .Write(Path.Combine(Work, "input feed"));
     }
 

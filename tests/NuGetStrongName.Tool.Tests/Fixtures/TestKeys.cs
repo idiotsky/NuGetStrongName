@@ -40,17 +40,18 @@ public static class TestKeys
 
         byte[] exponent = new byte[4];
         BinaryPrimitives.WriteUInt32BigEndian(exponent, BinaryPrimitives.ReadUInt32LittleEndian(snk.AsSpan(16)));
-        RSAParameters parameters = new()
-                                   {
-                                       Exponent = [.. exponent.SkipWhile(b => b == 0)],
-                                       Modulus = Take(modulusLength),
-                                       P = Take(primeLength),
-                                       Q = Take(primeLength),
-                                       DP = Take(primeLength),
-                                       DQ = Take(primeLength),
-                                       InverseQ = Take(primeLength),
-                                       D = Take(modulusLength),
-                                   };
+        RSAParameters parameters =
+            new()
+            {
+                Exponent = [.. exponent.SkipWhile(b => b == 0)],
+                Modulus = Take(modulusLength),
+                P = Take(primeLength),
+                Q = Take(primeLength),
+                DP = Take(primeLength),
+                DQ = Take(primeLength),
+                InverseQ = Take(primeLength),
+                D = Take(modulusLength),
+            };
         using RSA rsa = RSA.Create();
         rsa.ImportParameters(parameters);
         byte[] signature = rsa.SignHash(hash, algorithm, RSASignaturePadding.Pkcs1);
