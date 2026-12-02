@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -29,26 +30,62 @@ public sealed record CliResult(int ExitCode, JsonElement Json, string StdOut, st
 }
 
 /// <summary>
-///     Runs once before any test in this namespace: removes work directories left over from earlier runs.
+///     Runs once before any test in this namespace: removes work directories left over from earlier runs. Each test
+///     process works under its own root, named by its process id, because <c>dotnet test</c> runs the net10.0 and
+///     net11.0 test processes at the same time.
 /// </summary>
 [SetUpFixture]
 public sealed class WorkRootCleanup
 {
-    public static readonly string WorkRoot = Path.Combine(Path.GetTempPath(), "nuget strongname tests");
+    private static readonly string m_workRootParent = Path.Combine(Path.GetTempPath(), "nuget strongname tests");
+
+    public static readonly string WorkRoot = Path.Combine(m_workRootParent, $"{Environment.ProcessId}");
 
     [OneTimeSetUp]
-    public void DeleteWorkRoot()
+    public void DeleteWorkRootsOfExitedProcesses()
+    {
+        DeleteStaleWorkRoots(m_workRootParent, IsProcessRunning);
+    }
+
+    /// <summary>
+    ///     Deletes every directory under <paramref name="parent" /> except the work roots of running processes,
+    ///     including work directories left by the earlier layout that shared one root.
+    /// </summary>
+    public static void DeleteStaleWorkRoots(string parent, Func<int, bool> isProcessRunning)
+    {
+        if (!Directory.Exists(parent))
+        {
+            return;
+        }
+
+        foreach (string directory in Directory.EnumerateDirectories(parent))
+        {
+            if (int.TryParse(Path.GetFileName(directory), out int processId) && isProcessRunning(processId))
+            {
+                continue;
+            }
+
+            try
+            {
+                Directory.Delete(directory, true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // A file may still be open; stale leftovers are harmless.
+            }
+        }
+    }
+
+    private static bool IsProcessRunning(int processId)
     {
         try
         {
-            if (Directory.Exists(WorkRoot))
-            {
-                Directory.Delete(WorkRoot, true);
-            }
+            using Process process = Process.GetProcessById(processId);
+            return !process.HasExited;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
         {
-            // Another test run may still hold files open; stale leftovers are harmless.
+            return false;
         }
     }
 }
