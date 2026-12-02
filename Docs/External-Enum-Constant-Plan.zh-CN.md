@@ -1,6 +1,6 @@
 # 外部枚举常量 — 实施计划
 
-Status: in progress
+Status: done
 Slice tag: `enum-constant`
 Delivery: 每个切片都需要验收检查和一次记录在案的 diff 审查。未经用户明确授权不得提交或发布。验证通过的改动可以不提交直接交付；只暂存属于本工作的明确路径。
 
@@ -30,7 +30,7 @@ Delivery: 每个切片都需要验收检查和一次记录在案的 diff 审查�
 
 | # | 成果                                           | 状态    | 依赖 |
 |---|------------------------------------------------|---------|------|
-| 1 | 类型为外部枚举的常量原样写回                   | in progress | 无   |
+| 1 | 类型为外部枚举的常量原样写回                   | done        | 无   |
 
 ### 切片 1 — 为常量生成外部枚举存根
 
@@ -43,10 +43,10 @@ Delivery: 每个切片都需要验收检查和一次记录在案的 diff 审查�
     - 给定来自 nuget.org 的 `Serilog.Sinks.PersistentFile` 4.2.0，当对其签名并校验时，则在每个 TFM 上都通过，并且一个强名称消费者以默认 `restrictedToMinimumLevel` 调用 `WriteTo.PersistentFile(path)`，在 .NET Framework 4.8 和 .NET 10 上都能写出一条日志事件。
     - 给定此改动，当在 Windows 和 Linux 上对两个工具 TFM 运行单元测试套件时，则全部通过。
 - 决策：2026-12-01：采用枚举存根，而不是下载依赖包。Cecil 只需要枚举的底层类型，而存储的常量已精确给出，因此输出不依赖依赖解析、版本范围、TFM 选择或网络访问。包内目录中找到的真实程序集仍优先，存根只是回退。测试先写；两个夹具测试在改动前必须以 `Failed to resolve assembly` 失败。审查中发现 Cecil 的 `GetConstantType` 还会展开 `Nullable<T>`，因此 `LogEventLevel? level = ...` 仍会失败；现以同样方式展开，并用一个其枚举不在别处出现的 `Mode?` 参数覆盖，展开前该用例以 `Failed to resolve Dep.Mode` 失败。存储类型冲突检查在收集常量时执行，即使真实程序集能够解析也会触发，因为这种元数据无论如何都无效。测试放在新的 `ExternalEnumConstantTests.cs` 中（与 `EmbeddedAssemblyTests.cs` 相同的做法），而不是 `SignPackageTests.cs`。
-- 验证（2026-12-01，Windows 11 Enterprise 10.0.26300 x64，SDK 11.0.100，运行时 10.0.15 和 11.0.0，.NET Framework 4.8.10008.0）：改动前两个 `ExternalEnumConstantTests` 均以 `Failed to resolve assembly: 'Dep, ...'` 失败。改动后 `dotnet test tests/NuGetStrongName.Tool.Tests -c Release` 在 net10.0 和 net11.0 上均为 87 通过、0 失败、0 跳过（原有 85 个加新增 2 个）。用两个工具构建分别执行 `sign-package --package-id Serilog.Sinks.PersistentFile --version 4.2.0 --key-file Key/NuGetStrongName.snk --output-version 4.2.0-signed`，结果为 `signed`，`lib/net472`、`lib/net8.0` 和 `lib/netstandard2.0` 均为 `signed`；唯一的警告是移除了 `.signature.p7s`。对输出执行 `verify-package --public-key-token 43203feb910a45dc` 结果为 `verified`，无警告。一个强名称控制台应用（密钥 `Key/NuGetStrongName.snk`，从该 feed 引用 `PackageReference Serilog.Sinks.PersistentFile 4.2.0-signed`，独立的 `RestorePackagesPath`，目标 `net48` 和 `net10.0`）以默认 `restrictedToMinimumLevel` 调用 `WriteTo.PersistentFile(path)`，读回其 `[INF]` 事件，并在 .NET Framework 4.8.10008.0 和 .NET 10.0.15 上报告 sink 的 token 为 `43203feb910a45dc`。以上检查在 `Nullable<T>` 修复后重新运行。审查修改（重命名 `CreateStub` 的参数和局部变量、用插值替代拼接、把行宽控制在 120 字符以内、使用 target-typed `new`）之后，重新运行单元测试：net10.0 和 net11.0 上均为 87 通过。Linux：未运行；本次会话无法访问 Linux 主机。Diff 审查（由作者进行，非独立审查）：4 个代码与文档文件（`AssemblyRewriter.cs`、`FixtureAssembly.cs`、新增的 `ExternalEnumConstantTests.cs`、`README.md`），321 行新增、6 行删除，其中包括把 `AssemblyRewriter.cs` 和 `FixtureAssembly.cs` 中各两处原有的文档注释重新换行到 120 字符以内；CLI 选项、报告字段、退出码和包身份均无变化。
-- 恢复：在 Linux 上对 net10.0 和 net11.0 运行 `dotnet test tests/NuGetStrongName.Tool.Tests -c Release`，记录结果，并在后续提交中把切片和计划标为 `done`。
-- 遗留：工具版本为 0.3.0；包含此修复的发布需要升级版本号。
+- 验证（2026-12-01，Windows 11 Enterprise 10.0.26300 x64，SDK 11.0.100，运行时 10.0.15 和 11.0.0，.NET Framework 4.8.10008.0）：改动前两个 `ExternalEnumConstantTests` 均以 `Failed to resolve assembly: 'Dep, ...'` 失败。改动后 `dotnet test tests/NuGetStrongName.Tool.Tests -c Release` 在 net10.0 和 net11.0 上均为 87 通过、0 失败、0 跳过（原有 85 个加新增 2 个）。用两个工具构建分别执行 `sign-package --package-id Serilog.Sinks.PersistentFile --version 4.2.0 --key-file Key/NuGetStrongName.snk --output-version 4.2.0-signed`，结果为 `signed`，`lib/net472`、`lib/net8.0` 和 `lib/netstandard2.0` 均为 `signed`；唯一的警告是移除了 `.signature.p7s`。对输出执行 `verify-package --public-key-token 43203feb910a45dc` 结果为 `verified`，无警告。一个强名称控制台应用（密钥 `Key/NuGetStrongName.snk`，从该 feed 引用 `PackageReference Serilog.Sinks.PersistentFile 4.2.0-signed`，独立的 `RestorePackagesPath`，目标 `net48` 和 `net10.0`）以默认 `restrictedToMinimumLevel` 调用 `WriteTo.PersistentFile(path)`，读回其 `[INF]` 事件，并在 .NET Framework 4.8.10008.0 和 .NET 10.0.15 上报告 sink 的 token 为 `43203feb910a45dc`。以上检查在 `Nullable<T>` 修复后重新运行。审查修改（重命名 `CreateStub` 的参数和局部变量、用插值替代拼接、把行宽控制在 120 字符以内、使用 target-typed `new`）之后，重新运行单元测试：net10.0 和 net11.0 上均为 87 通过。Linux：未运行；本次会话无法访问 Linux 主机。Diff 审查（由作者进行，非独立审查）：4 个代码与文档文件（`AssemblyRewriter.cs`、`FixtureAssembly.cs`、新增的 `ExternalEnumConstantTests.cs`、`README.md`），321 行新增、6 行删除，其中包括把 `AssemblyRewriter.cs` 和 `FixtureAssembly.cs` 中各两处原有的文档注释重新换行到 120 字符以内；CLI 选项、报告字段、退出码和包身份均无变化。 Linux（2026-12-02，用户的远程 Ubuntu 22.04 x64 主机，经 SSH，SDK 11.0.100，工具版本 0.3.1，基于 `f60443d` 加版本号提升；受跟踪的文件用 `tar` 复制到 `/root/nsn-compat/repo-031`）：`dotnet test tests/NuGetStrongName.Tool.Tests -c Release` 在 net10.0 和 net11.0 上均为 88 个通过、0 个失败、1 个跳过（`Verifier_matches_sn_exe_on_windows`，仅限 Windows）；只运行 `ExternalEnumConstant` 的筛选运行中，两个测试在两个目标框架上都通过。
+- 恢复：无。
+- 遗留：无。此修复随工具版本 0.3.1 发布。
 
 ## 完成证据
 
-2026-12-01：切片 1 已在 Windows 上实现并验证（见切片 1 的验证）。经用户授权，在 Linux 验收尚未完成时提交了实现、测试、README 和两份计划译本，因此切片保持 `in progress`。每个切片在状态改为 `done` 之前，必须在两种译本中记录实际检查、审查发现、不可用的前提条件和剩余工作。
+2026-12-01：切片 1 已在 Windows 上实现并验证（见切片 1 的验证）。经用户授权，在 Linux 验收尚未完成时提交了实现、测试、README 和两份计划译本，因此切片保持 `in progress`。每个切片在状态改为 `done` 之前，必须在两种译本中记录实际检查、审查发现、不可用的前提条件和剩余工作。 2026-12-02：Linux 验收在两个工具目标框架上通过（见切片 1 的验证）；所有验收项均已满足，因此切片 1 和本计划为 `done`，在发布 0.3.1 时完成收尾。
