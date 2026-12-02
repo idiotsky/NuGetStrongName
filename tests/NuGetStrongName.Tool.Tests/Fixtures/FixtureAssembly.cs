@@ -373,8 +373,8 @@ public sealed class FixtureAssembly
         configure.Body.GetILProcessor().Emit(OpCodes.Ret);
         marker.Methods.Add(configure);
 
-        marker.Fields.Add(new FieldDefinition("DefaultLevel",
-            FieldAttributes.Public | FieldAttributes.Static | FieldAttributes.Literal, level) { Constant = 2 });
+        const FieldAttributes constantField = FieldAttributes.Public | FieldAttributes.Static | FieldAttributes.Literal;
+        marker.Fields.Add(new FieldDefinition("DefaultLevel", constantField, level) { Constant = 2 });
     }
 
     /// <summary>A minimal valid PE image without CLI metadata, standing in for a native DLL.</summary>

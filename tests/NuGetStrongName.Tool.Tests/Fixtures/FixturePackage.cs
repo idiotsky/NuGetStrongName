@@ -54,7 +54,8 @@ public sealed class FixturePackage
         const string manifestType = "http://schemas.microsoft.com/packaging/2010/07/manifest";
         const string corePropertiesType = $"{openXmlPackageNamespace}/relationships/metadata/core-properties";
         const string corePropertiesPath = "/package/services/metadata/core-properties/abc.psmdcp";
-        string relationships = $"""<Relationships xmlns="{openXmlPackageNamespace}/relationships">""" +
+        string relationships =
+            $"""<Relationships xmlns="{openXmlPackageNamespace}/relationships">""" +
             $"""<Relationship Type="{manifestType}" Target="/{Id}.nuspec" Id="R1" />""" +
             $"""<Relationship Type="{corePropertiesType}" Target="{corePropertiesPath}" Id="R2" />""" +
             "</Relationships>";
@@ -71,7 +72,8 @@ public sealed class FixturePackage
         }
 
         const string openXmlContentTypePrefix = "application/vnd.openxmlformats-package";
-        string contentTypes = $"""<Types xmlns="{openXmlPackageNamespace}/content-types">""" +
+        string contentTypes =
+            $"""<Types xmlns="{openXmlPackageNamespace}/content-types">""" +
             $"""<Default Extension="rels" ContentType="{openXmlContentTypePrefix}.relationships+xml" />""" +
             """<Default Extension="nuspec" ContentType="application/octet" />""" +
             """<Default Extension="dll" ContentType="application/octet" />""" +
@@ -83,7 +85,8 @@ public sealed class FixturePackage
              {contentTypes}
              """);
         const string corePropertiesNamespace = $"{openXmlPackageNamespace}/metadata/core-properties";
-        string coreProperties = """<coreProperties xmlns:dc="http://purl.org/dc/elements/1.1/" """ +
+        string coreProperties =
+            """<coreProperties xmlns:dc="http://purl.org/dc/elements/1.1/" """ +
             $"""xmlns="{corePropertiesNamespace}">""" +
             $"<dc:creator>test</dc:creator><dc:identifier>{Id}</dc:identifier><version>{Version}</version>" +
             "</coreProperties>";
@@ -104,8 +107,8 @@ public sealed class FixturePackage
     {
         IEnumerable<string> groups = Dependencies.GroupBy(d => d.Framework).Select(g =>
             {
-                string dependencies = string.Concat(g.Select(d =>
-                    $"<dependency id=\"{d.Id}\" version=\"{d.Version}\" />"));
+                string dependencies = string.Concat(
+                    g.Select(d => $"<dependency id=\"{d.Id}\" version=\"{d.Version}\" />"));
                 return $"<group targetFramework=\"{g.Key}\">{dependencies}</group>";
             });
         return $"""
