@@ -12,7 +12,7 @@
     <!-- Every owned assembly is strong-named with the tool's own build key, never a consumer key. -->
     <SignAssembly>true</SignAssembly>
     <AssemblyOriginatorKeyFile>$(MSBuildThisFileDirectory)Key/NuGetStrongName.snk</AssemblyOriginatorKeyFile>
-    <ToolVersion>0.3.0</ToolVersion>
+    <ToolVersion>0.3.1</ToolVersion>
     <Version>$(ToolVersion)</Version>
     <Authors>Fei Xu</Authors>
   </PropertyGroup>
